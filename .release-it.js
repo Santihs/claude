@@ -28,6 +28,6 @@ module.exports = {
     commitMessage: '[@santihs]: chore: release v${version}',
   },
   github: {
-    release: false, // no remote yet; set true after pushing to GitHub
+    release: true, // GitHub Release per tag; token from GITHUB_TOKEN (gh auth token)
   },
 };
