@@ -26,10 +26,10 @@ export function loadConfig(root: string | null): HarnessConfig {
   try {
     const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<HarnessConfig>;
     return {
-      protectedBranches:
-        Array.isArray(raw.protectedBranches) && raw.protectedBranches.length
-          ? raw.protectedBranches
-          : DEFAULTS.protectedBranches,
+      // [] is a deliberate choice (personal repo that commits to main); only a missing key uses defaults
+      protectedBranches: Array.isArray(raw.protectedBranches)
+        ? raw.protectedBranches
+        : DEFAULTS.protectedBranches,
       testCommand: typeof raw.testCommand === 'string' ? raw.testCommand : null,
       worktreeTestCommand:
         typeof raw.worktreeTestCommand === 'string' ? raw.worktreeTestCommand : null,
