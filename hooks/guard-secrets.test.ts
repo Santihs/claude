@@ -13,6 +13,7 @@ test('secret paths on any OS', () => {
     'id_ed25519',
     'server.key',
     "'./.env'",
+    '~/.aws/credentials',
   ])
     expect(isSecretPath(p)).toBe(true);
   for (const p of [
@@ -22,6 +23,7 @@ test('secret paths on any OS', () => {
     'keys.ts',
     'README.md',
     'environment.md',
+    'credentials', // bare word in prose, e.g. a heredoc saying "credentials untouched"
   ])
     expect(isSecretPath(p)).toBe(false);
 });
@@ -40,6 +42,27 @@ test('bash: reading, copying, grepping or printing secrets is blocked', () => {
     expect(bashReason(c)).not.toBeNull();
   for (const c of ['cat .env.example', 'env FOO=1 bun test', 'ls src', 'git status'])
     expect(bashReason(c)).toBeNull();
+});
+
+test('prose is not a path: commit messages, echo text and heredoc bodies pass', () => {
+  for (const c of [
+    'git commit -m "fix: only credentials.json or a .env path is blocked"',
+    "echo 'never print .env values'",
+    "cat > REVIEW.md <<'EOF'\n| install | private files like .credentials.json untouched |\nEOF",
+  ])
+    expect(bashReason(c)).toBeNull();
+});
+
+test('bypass attempts through quotes, sh -c, eval, $( ) and heredoc headers are still blocked', () => {
+  for (const c of [
+    'cat ".env"',
+    'bash -c "cat .env && echo done"',
+    "sh -c 'grep KEY .env.local | head'",
+    'eval "cat .env | head"',
+    'echo "value: $(cat .env)"',
+    'cat > .env <<EOF\nA=1\nEOF',
+  ])
+    expect(bashReason(c)).not.toBeNull();
 });
 
 test('file tools use file_path / path / pattern', () => {
