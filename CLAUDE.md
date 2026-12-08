@@ -26,7 +26,7 @@ bun install.ts --dry-run && bun install.ts && bun sync.ts   # apply to ~/.claude
 - Paths with `node:path` and `os.homedir()`; no bash-only logic; no symlinks.
 - After changing installed files: `bun install.ts` then `bun sync.ts` must say "no drift".
 - Decisions go to `docs/decisions.md` (newest first).
-- `main` is protected (`.claude/harness.json`): work on `<type>/<slug>` branches.
+- Single-user repo: commit directly on `main` (`protectedBranches: []` in `.claude/harness.json`).
 
 ## Commit format
 

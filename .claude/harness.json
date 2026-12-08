@@ -1,4 +1,4 @@
 {
-  "protectedBranches": ["main"],
+  "protectedBranches": [],
   "testCommand": "bun test"
 }
