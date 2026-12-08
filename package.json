@@ -1,6 +1,6 @@
 {
   "name": "claude-harness",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Personal Claude Code harness: rules, hooks, skills, agents, evals",
   "scripts": {
@@ -13,7 +13,8 @@
     "lint:skills": "bun tools/lint-skills.ts",
     "eval": "claude plugin eval . --no-publish --trust-plugin --max-cost-usd 3",
     "eval:triggers": "claude plugin eval . --tag trigger --runs 1 --no-publish --trust-plugin --max-cost-usd 1",
-    "report": "bun tools/report.ts"
+    "report": "bun tools/report.ts",
+    "release:local": "bunx --bun release-it --no-git.push --no-git.requireUpstream"
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "12.0.2",

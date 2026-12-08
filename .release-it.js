@@ -22,6 +22,7 @@ module.exports = {
       infile: 'CHANGELOG.md',
     },
   },
+  npm: { publish: false }, // bump package.json version only
   git: {
     tagName: 'v${version}',
     commitMessage: '[@santihs]: chore: release v${version}',
