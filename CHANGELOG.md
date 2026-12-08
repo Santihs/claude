@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.1](https://github.com/Santihs/claude/compare/v0.3.0...v0.3.1) (2026-12-08)
+
+### ⚙️ Infrastructure
+
+* pin Bun 1.4.5 — packageManager bun@1.4.5 and engines.bun >=1.4.5 in package.json (latest release, same as local); ci.yml and evals.yml read it via setup-bun bun-version-file, so local, Linux and Windows CI run the same Bun ([af69265](https://github.com/Santihs/claude/commit/af6926503c8a9eaabcf847b212dddf08772c7750))
+
+### 📚 Docs
+
+* README badges — ci status, latest release, Bun 1.4.5, TypeScript 5.9, platforms Debian | Windows (shields.io, flat-square) ([0ac1d03](https://github.com/Santihs/claude/commit/0ac1d035f36808b40191f3c93e528b75369beeed))
+
 ## [0.3.0](https://github.com/Santihs/claude/compare/v0.1.0...v0.3.0) (2026-12-08)
 
 ### 🚀 Features
