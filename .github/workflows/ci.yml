@@ -14,4 +14,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: git config --global user.name ci && git config --global user.email ci@example.com
-      - run: bun test hooks/
+      - run: bun test hooks/ tools/
