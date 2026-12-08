@@ -1,0 +1,45 @@
+# Decisions
+
+Newest first. Never edit an old entry; supersede it.
+
+## 2026-12-08 — Evals with the official `claude plugin eval`
+
+- **Context:** needed trigger and behavior evals for skills and agents.
+- **Decision:** package the repo as a plugin (`.claude-plugin/plugin.json`) and use `claude plugin eval`.
+- **Alternatives:** custom `claude -p` runner + judge (more code to maintain, no baseline arm).
+- **Consequences:** free with/without ablation (Δ proves the skill causes the behavior); costs tokens, so weekly/manual, not per push.
+
+## 2026-12-08 — Third-party skills are not vendored
+
+- **Context:** archify (25 MB) and skill-creator live in `~/.agents/skills`.
+- **Decision:** keep them out of the repo; install them with their own tooling.
+- **Consequences:** smaller repo, no stale copies; README lists them as optional.
+
+## 2026-12-08 — Plugins declared in settings, no plugins.ts
+
+- **Context:** plan listed a `plugins.ts` installer.
+- **Decision:** `enabledPlugins` + `extraKnownMarketplaces` in `global/settings.json`; Claude Code installs them.
+- **Consequences:** one less script; `mcp-audit.ts` checks the marketplace owners.
+
+## 2026-12-08 — Linters and format from DeUna
+
+- **Decision:** oxlint 1.63.0 + prettier 3.8.1 with the DeUna configs, `tsc --noEmit` with `@types/bun`, release-it with DeUna CHANGELOG sections and commit format `[@santihs]: <type>: <desc>`.
+- **Consequences:** same habits across personal repos; commit-msg hook enforces the format.
+
+## 2026-12-08 — Per-repo config in `.claude/harness.json`
+
+- **Context:** gastro hooks hardcoded `main`/`dev` and a docker/artisan test command.
+- **Decision:** `protectedBranches`, `testCommand`, `worktreeTestCommand` per repo; defaults protect main/master/dev/develop; no test command → PR gate off.
+- **Consequences:** same hooks work in any repo; fail closed on branch protection.
+
+## 2026-12-08 — Install by copy with a hash ledger
+
+- **Context:** symlinks break on Windows; skill copies drifted across vaults before.
+- **Decision:** `install.ts` copies into `~/.claude` (backups, idempotent), writes `harness/manifest.json`; `sync.ts` reports drift both ways.
+- **Consequences:** works on Windows; edits in `~/.claude` are detected and can be pulled back.
+
+## 2026-12-08 — Bun + TypeScript only, no runtime dependencies
+
+- **Context:** Debian and Windows; the bash status line and `.githooks` did not port.
+- **Decision:** all hooks and tools in TypeScript run by Bun; git hooks are a 2-line `sh` wrapper calling Bun (Git for Windows ships sh).
+- **Consequences:** one language, testable with `bun test`; Node ≥ 22.18 also runs the hooks.
