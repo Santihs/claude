@@ -5,6 +5,7 @@
 // TEST_GATE_CMD overrides the command only (used by tests); it still runs in the resolved directory.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { gitOut, suiteCommand, walkSegments } from './_dirs.ts';
 import { logEvent, parseTestSummary, projectDir, readStdin } from './_events.ts';
 // Must stay well below the hook timeout in settings.json (600 s): if the harness kills the hook, the
@@ -65,7 +66,8 @@ readStdin(raw => {
   const base = prDir ?? (cwd || projectDir());
   if (!existsSync(base))
     block(`${base} does not exist: cannot tell which checkout \`gh pr create\` runs in.`);
-  const dir = gitOut(base, ['rev-parse', '--show-toplevel']) ?? base;
+  // git prints `C:/x` on Windows; resolve() gives the OS form used in logs and messages.
+  const dir = resolve(gitOut(base, ['rev-parse', '--show-toplevel']) ?? base);
   const branch = gitOut(dir, ['symbolic-ref', '--quiet', '--short', 'HEAD']) ?? '';
   const configured = suiteCommand(dir);
   if (configured === null)
