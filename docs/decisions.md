@@ -2,6 +2,10 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-08 — LF line endings on every OS
+
+`.gitattributes` sets `* text=auto eol=lf`. The Windows CI runner has `core.autocrlf=true`, so checkout wrote CRLF and `prettier --check` (`endOfLine: 'lf'`) failed on all 88 files. Pinning the endings in the repo fixes CI and local Windows clones alike, instead of a CI-only `autocrlf false`.
+
 ## 2026-12-08 — Paid evals weekly at night, only on change
 
 - **Context:** a full eval run cost $2.60 and ~10% of a 5 h session window.
