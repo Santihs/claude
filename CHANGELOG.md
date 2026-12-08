@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.3.0](https://github.com/Santihs/claude/compare/v0.1.0...v0.3.0) (2026-12-08)
+
+### 🚀 Features
+
+* eval cost policy — weekly night run only when skills, agents, rules or cases changed (eval-weekly.ts fingerprint), eval:case and eval:triggers at 1 run, CI evals manual only; card-plan-stop split into card-gate-stop and card-plan with inline code after the trace showed the case was unfair (now 3/3 PASS) ([dd23d15](https://github.com/Santihs/claude/commit/dd23d15073cfc13e0f9e2a60aedaa0c93650aba8))
+
+### 🐛 Bug Fixes
+
+* behavior evals measure the skill, not the prompt — removed the stop-for-approval hint (card-plan now with 1.00, without 0.33), runs per case in prompt.md (triggers 1, behavior 3) instead of a global --runs 3 that hit the $3 ceiling ([8ac9bcf](https://github.com/Santihs/claude/commit/8ac9bcf01b581949f4a416ce71726a9a6a3d56f9))
+* guard-git reads protected branches from the repo the command runs in — a session in an opt-out repo (protectedBranches []) no longer lets cd/git -C into another repo commit on main; found by live test after the global install, 3 regression tests ([5b7d27f](https://github.com/Santihs/claude/commit/5b7d27f2fcbccb9c3071be1eb3fc3508a2d3bd06))
+* guard-secrets ignores prose — quoted text with spaces and heredoc bodies are not paths, so commit messages and docs that mention credentials.json pass; quoted paths, sh -c, eval, command substitution and heredoc headers are still blocked; bare word credentials only counts as a path ([fb403df](https://github.com/Santihs/claude/commit/fb403dfebf82af6a92bc5597a1feedef028bb46c))
+* harness.json accepts an empty protectedBranches list — personal repos that commit to main can opt out of branch protection; missing key or broken file still protects main/master/dev/develop ([405dd8b](https://github.com/Santihs/claude/commit/405dd8bd12c136a1c443e48b2e202c5f6b35df6e))
+* LF line endings on every OS — .gitattributes `* text=auto eol=lf` so Windows CI checkout (autocrlf=true) no longer writes CRLF and fails prettier endOfLine lf on all 88 files; prettier on the generated Claude workflows ([c6e8af4](https://github.com/Santihs/claude/commit/c6e8af422df9adac1aa02c3dc204e81e913503c0))
+* mid-word `~` is a literal path — staticPath rejected any `~`, so Windows 8.3 short paths (C:\Users\RUNNER~1\...) failed closed and 10 guard-git/test-gate tests blocked on windows-latest; only a word-initial `~` is an expansion now, `~user` still needs a shell; test with a RUNNER~1 worktree reproduces it on Linux ([410b26d](https://github.com/Santihs/claude/commit/410b26de9a3942e5c506380582b7b044deb3df49))
+* test-gate tests pass on Windows — fake suites were POSIX sh (`;`, `exit 1`, `pwd >`) but shell:true runs cmd.exe there, so RED passed and ran-in held an MSYS path; suites are now bun one-liners that behave the same in sh and cmd, paths are compared by realpathSync.native (8.3 short vs long names), and the hook resolve()s git's `C:/x` toplevel to the OS form ([d0946f4](https://github.com/Santihs/claude/commit/d0946f414d55d933d3dd3297e2a97d8b80747e17))
+
+### ⚙️ Infrastructure
+
+* weekly evals run in CI, not locally — evals.yml Sunday 08:00 UTC (04:00 Bolivia), skipped when the skills/agents/rules/cases fingerprint is already in the cache, force input for manual runs, subscription OAuth token, results as artifact ([b17f941](https://github.com/Santihs/claude/commit/b17f941340f8ab4743519fcb298540100d2964da))
+
+### 🔧 Chores
+
+* commit directly on main — single-user repo, protectedBranches [] in .claude/harness.json; bun test PR gate kept ([6078144](https://github.com/Santihs/claude/commit/6078144fa471e3657d9af860136d4140a0628398))
+* drop duplicate PR review workflow — claude-code-review.yml from /install-github-app ran alongside the existing claude-review.yml on the same PR events; keep ours (paths-ignore for docs, concurrency cancel) ([2953737](https://github.com/Santihs/claude/commit/295373798b7905622e3449b014b411d44972b694))
+* GitHub Releases on — release-it github.release true now that the repo is on GitHub, so each `bun run release` creates the release, not only the tag ([93e7bf6](https://github.com/Santihs/claude/commit/93e7bf65869295569f733e8cce2ae9a746194284))
+* harness on itself — .claude/harness.json (main protected, bun test gate), CLAUDE.md and REVIEW.md for this repo, card retro template ([194c6dc](https://github.com/Santihs/claude/commit/194c6dc6dbb2398f7c05c165075a415cefc6b09e))
+
+### 📚 Docs
+
+* README for v0.1.0 — requirements, install table, what you get, project setup, tools, evals, development and CI; package and plugin manifest at 0.1.0 ([171d043](https://github.com/Santihs/claude/commit/171d043fcb2150c562669b9760c0187b8e46a8f6))
+
 ## 0.1.0 (2026-12-08)
 
 ### 🚀 Features
