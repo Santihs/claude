@@ -1,0 +1,16 @@
+# never commit Claude Code state or secrets
+.credentials.json
+*.env
+.env*
+history.jsonl
+projects/
+sessions/
+session-env/
+file-history/
+paste-cache/
+shell-snapshots/
+plugins/cache/
+skills/synced/
+logs/
+.claude/logs/
+node_modules/
