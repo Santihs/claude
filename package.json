@@ -11,10 +11,12 @@
     "check": "bunx --bun prettier --write . && bunx --bun oxlint --fix",
     "typecheck": "bunx tsc --noEmit",
     "lint:skills": "bun tools/lint-skills.ts",
-    "eval": "claude plugin eval . --no-publish --trust-plugin --max-cost-usd 3",
-    "eval:triggers": "claude plugin eval . --tag trigger --runs 1 --no-publish --trust-plugin --max-cost-usd 1",
+    "eval": "claude plugin eval . --runs 3 --no-publish --trust-plugin --max-cost-usd 3",
+    "eval:triggers": "claude plugin eval . --tag trigger --runs 1 --ablation none --no-publish --trust-plugin --max-cost-usd 0.6",
     "report": "bun tools/report.ts",
-    "release:local": "bunx --bun release-it --no-git.push --no-git.requireUpstream"
+    "release:local": "bunx --bun release-it --no-git.push --no-git.requireUpstream",
+    "eval:case": "claude plugin eval . --runs 1 --ablation none --no-publish --trust-plugin --max-cost-usd 0.5 --case",
+    "eval:weekly": "bun tools/eval-weekly.ts"
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "12.0.2",

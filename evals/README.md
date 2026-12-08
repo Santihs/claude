@@ -12,3 +12,23 @@ Default ablation runs each case with and without the plugin and reports Δ: proo
 Case = `evals/<name>/prompt.md` (frontmatter: runs, max_turns, allowed_tools, tags) + `graders/*.md`
 (types: regex, tool_used, tool_order, file_exists, llm, baseline).
 First real run: `trigger-card` with 1.00 / without 0.00, Δ +1.00, $0.15.
+
+## When to run (cost policy)
+
+Paid evals use your Claude subscription (same 5 h and weekly limits). A full suite run cost $2.60 (36 sessions).
+
+| When                                            | What                                                      | Cost   |
+| ----------------------------------------------- | --------------------------------------------------------- | ------ |
+| Every commit                                    | L1 only: `bun test`, `lint:skills`, `context-budget` (CI) | free   |
+| You changed one skill or agent                  | `bun run eval:case <case-name>` (1 run, no baseline)      | ~$0.10 |
+| You changed a skill description                 | `bun run eval:triggers` (1 run each)                      | ~$0.40 |
+| Weekly, Sunday 04:00, only if something changed | `bun run eval:weekly` (3 runs, with/without baseline)     | ~$2.50 |
+| Before a release                                | `bun run eval`                                            | ~$2.50 |
+
+Trigger cases are deterministic (15/15 identical), so 1 run is enough. Behavior cases vary between runs:
+trust them only at 3 runs (the weekly run).
+
+Lesson (2026-12-08): `card-plan-stop` failed 2/3 because the case was unfair (empty workspace, no shell:
+the skill correctly stopped at the gate). Split into `card-gate-stop` (empty repo → must stop at gate) and
+`card-plan` (code inline in the prompt → must plan with tests first and stop): 3/3 judge votes PASS.
+Always read the trace (`--keep-temp`) before changing a skill because of an eval failure.

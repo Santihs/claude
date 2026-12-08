@@ -2,6 +2,13 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-08 — Paid evals weekly at night, only on change
+
+- **Context:** a full eval run cost $2.60 and ~10% of a 5 h session window.
+- **Decision:** L1 on every commit; one case after a skill change; full suite by local cron Sunday 04:00 only when
+  skills/agents/global rules/cases changed (`tools/eval-weekly.ts` fingerprint); CI evals manual only.
+- **Consequences:** no spend when nothing changed; night runs avoid the active 5 h window but still count toward the weekly limit.
+
 ## 2026-12-08 — Evals with the official `claude plugin eval`
 
 - **Context:** needed trigger and behavior evals for skills and agents.

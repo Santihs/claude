@@ -1,9 +1,7 @@
 name: evals
-# L2/L3 evals cost tokens: manual or weekly, never on every push.
+# Paid evals: manual only (API key, billed separately). The local weekly cron (tools/eval-weekly.ts) is the default.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 6 * * 1'
 jobs:
   evals:
     runs-on: ubuntu-latest
