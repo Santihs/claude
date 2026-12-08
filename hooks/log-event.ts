@@ -1,4 +1,4 @@
-// Metrics hook: records what happens while working a PBI, for the retro in docs/metrics/pbi/<n>.md.
+// Metrics hook: records what happens while working a card, for the retro in docs/metrics/cards/<n>.md.
 // Wired in .claude/settings.json for PostToolUse / PostToolUseFailure (all tools), UserPromptSubmit and Stop.
 // Non-Bash tools are logged by name + target only (file, action, ids), never their content. Never blocks (exit 0).
 // CLI phase markers (used by the /pbi skill):
@@ -71,7 +71,11 @@ function handle(p: Payload): void {
         { command: command.slice(0, 500), interrupted: !!p.tool_response?.interrupted },
         sid,
       );
-      if (/artisan test|node --test/.test(command)) {
+      if (
+        /artisan test|node --test|\b(bun|pnpm|npm|yarn) (run )?test\b|vitest|jest|pytest|dotnet test|go test/.test(
+          command,
+        )
+      ) {
         const summary = parseTestSummary(out);
         if (summary) logEvent('tests', { command: command.slice(0, 200), ...summary }, sid);
       }
