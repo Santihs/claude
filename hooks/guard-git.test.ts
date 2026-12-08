@@ -159,6 +159,21 @@ test('#36: HEAD, --all and git -c cannot reach a protected branch', () => {
     assert.equal(runIn(cmd, cwd), want, `${cmd} (cwd=${cwd ?? '-'})`);
 });
 
+// Windows 8.3 short paths (C:\Users\RUNNER~1\...) carry a `~` mid-word: bash only expands `~` at the
+// start of a word, so such a path is static and must resolve like any other.
+test('a `~` inside a path is literal, not a home expansion', () => {
+  const short = join(wtParent, 'RUNNER~1');
+  gitIn(main, 'worktree', 'add', '-q', '-b', 'feat/10-short', short);
+  const cases: ['allow' | 'block', string, string?][] = [
+    ['allow', `cd ${short} && git commit -m x`],
+    ['allow', `git -C ${short} commit -m x`],
+    ['allow', 'cd RUNNER~1 && git commit -m x', wtParent],
+    ['block', 'cd ~other/repo && git commit -m x', wt], // ~user still needs a shell
+  ];
+  for (const [want, cmd, cwd] of cases)
+    assert.equal(runIn(cmd, cwd), want, `${cmd} (cwd=${cwd ?? '-'})`);
+});
+
 test('review of #64: unknown or temporary directories fail closed', () => {
   const cases: ['allow' | 'block', string, string?][] = [
     ['block', `(cd ${wt} && true) && git commit -m x`], // subshell cd does not leak

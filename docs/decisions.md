@@ -4,7 +4,7 @@ Newest first. Never edit an old entry; supersede it.
 
 ## 2026-12-08 — LF line endings on every OS
 
-`.gitattributes` sets `* text=auto eol=lf`. The Windows CI runner has `core.autocrlf=true`, so checkout wrote CRLF and `prettier --check` (`endOfLine: 'lf'`) failed on all 88 files. Pinning the endings in the repo fixes CI and local Windows clones alike, instead of a CI-only `autocrlf false`.
+`.gitattributes` sets `* text=auto eol=lf`. The Windows CI runner has `core.autocrlf=true`, so checkout wrote CRLF and `prettier --check` (`endOfLine: 'lf'`) failed on all 88 files. Pinning the endings in the repo covers CI and local Windows clones alike, instead of a CI-only `autocrlf false`. With format passing, Windows `bun test` exposed a hook bug: `staticPath` rejected any `~`, so 8.3 short paths (`C:\Users\RUNNER~1\...`) failed closed; now only a word-initial `~` is treated as an expansion.
 
 ## 2026-12-08 — Paid evals weekly at night, only on change
 
