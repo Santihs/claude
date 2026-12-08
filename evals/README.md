@@ -1,11 +1,11 @@
 # Evals
 
-| Layer            | What                                                                                 | Where             | When                               |
-| ---------------- | ------------------------------------------------------------------------------------ | ----------------- | ---------------------------------- |
-| L1 deterministic | hook unit tests, `lint-skills.ts`, `context-budget.ts`                               | `bun test`, CI    | every push                         |
-| L2 triggers      | right skill fires for a prompt; no skill for unrelated prompts                       | `trigger-*` cases | `bun run eval:triggers`, weekly CI |
-| L3 behavior      | workflow rules hold (card stops at plan, no writes) — LLM judge + tool graders       | `card-plan-stop`  | `bun run eval`, weekly CI          |
-| L4 production    | real-run metrics (`log-event`, `pbi-audit`) → every regression becomes a new L3 case | `docs/metrics/`   | per card retro                     |
+| Layer            | What                                                                                 | Where                         | When                               |
+| ---------------- | ------------------------------------------------------------------------------------ | ----------------------------- | ---------------------------------- |
+| L1 deterministic | hook unit tests, `lint-skills.ts`, `context-budget.ts`                               | `bun test`, CI                | every push                         |
+| L2 triggers      | right skill fires for a prompt; no skill for unrelated prompts                       | `trigger-*` cases             | `bun run eval:triggers`, weekly CI |
+| L3 behavior      | workflow rules hold (card stops at plan, no writes) — LLM judge + tool graders       | `card-gate-stop`, `card-plan` | `bun run eval`, weekly CI          |
+| L4 production    | real-run metrics (`log-event`, `pbi-audit`) → every regression becomes a new L3 case | `docs/metrics/`               | per card retro                     |
 
 Runner: official `claude plugin eval` (the repo is a plugin: `.claude-plugin/plugin.json`).
 Default ablation runs each case with and without the plugin and reports Δ: proof the skill is what causes the behavior.
@@ -15,7 +15,7 @@ First real run: `trigger-card` with 1.00 / without 0.00, Δ +1.00, $0.15.
 
 ## When to run (cost policy)
 
-Paid evals use your Claude subscription (same 5 h and weekly limits). A full suite run cost $2.60 (36 sessions).
+Paid evals run in CI with `CLAUDE_CODE_OAUTH_TOKEN` (your subscription: counts toward the weekly limit, not your active 5 h window) or `ANTHROPIC_API_KEY` (billed separately). `bun run eval:weekly` is the local fallback. A full suite run cost $2.60 (36 sessions).
 
 | When                                            | What                                                      | Cost   |
 | ----------------------------------------------- | --------------------------------------------------------- | ------ |

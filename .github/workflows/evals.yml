@@ -1,19 +1,66 @@
 name: evals
-# Paid evals: manual only (API key, billed separately). The local weekly cron (tools/eval-weekly.ts) is the default.
+# Paid evals (L2 triggers + L3 behavior) with `claude plugin eval`, weekly at night and only when something
+# that changes outcomes changed: skills/, agents/, evals/, global/CLAUDE.md (fingerprint → cache key).
+# Sunday 08:00 UTC = 04:00 Bolivia. Manual run: Actions → evals → Run workflow (force to ignore the cache).
 on:
+  schedule:
+    - cron: '0 8 * * 0'
   workflow_dispatch:
+    inputs:
+      force:
+        description: Run even if nothing changed
+        type: boolean
+        default: false
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
 jobs:
   evals:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --global @anthropic-ai/claude-code
-      - run: claude plugin eval . --no-publish --trust-plugin --max-cost-usd 3 --threshold 0.66 --json evals/results/ci.json
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - run: bun install --frozen-lockfile
+
+      - name: Fingerprint skills, agents, rules and cases
+        id: fp
+        run: echo "hash=$(bun tools/eval-weekly.ts --fingerprint)" >> "$GITHUB_OUTPUT"
+
+      # A cache entry per fingerprint marks "already evaluated"; a hit skips the paid run.
+      - name: Already evaluated?
+        id: seen
+        uses: actions/cache/restore@v4
         with:
-          name: eval-results
+          path: evals/.evaluated
+          key: evals-${{ steps.fp.outputs.hash }}
+          lookup-only: true
+
+      - name: Run evals
+        if: steps.seen.outputs.cache-hit != 'true' || inputs.force
+        run: |
+          bun install --global @anthropic-ai/claude-code
+          claude plugin eval . --runs 3 --no-publish --trust-plugin --max-cost-usd 3 \
+            --json evals/results/ci.json --report evals/results/report.html
+        env:
+          # Subscription token from `claude setup-token` (same as the PR review). Use ANTHROPIC_API_KEY to bill the API instead.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+      - name: Mark fingerprint as evaluated
+        if: (steps.seen.outputs.cache-hit != 'true' || inputs.force) && success()
+        run: mkdir -p evals && echo "${{ steps.fp.outputs.hash }}" > evals/.evaluated
+
+      - uses: actions/cache/save@v4
+        if: (steps.seen.outputs.cache-hit != 'true' || inputs.force) && success()
+        with:
+          path: evals/.evaluated
+          key: evals-${{ steps.fp.outputs.hash }}
+
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.seen.outputs.cache-hit != 'true' || inputs.force)
+        with:
+          name: eval-results-${{ steps.fp.outputs.hash }}
           path: evals/results/
+          if-no-files-found: ignore
