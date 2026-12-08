@@ -3,10 +3,11 @@
 // Non-Bash tools are logged by name + target only (file, action, ids), never their content. Never blocks (exit 0).
 // CLI phase markers (used by the /pbi skill):
 //   node .claude/hooks/log-event.ts phase <pbi> <phase> start|end
-import { logEvent, parseTestSummary, readStdin } from "./_events.ts";
+import { logEvent, parseTestSummary, readStdin } from './_events.ts';
 
 // Words that usually mean the user is correcting Claude (es/en). A flag, not a verdict: reviewed in the retro.
-const CORRECTION = /\b(no+|ojo|mal|error|equivoc|por ?qu[eé]|porq|deber[ií]as|te olvidaste|olvidaste|falt[aó]|wrong|should|why|don'?t|stop)\b/i;
+const CORRECTION =
+  /\b(no+|ojo|mal|error|equivoc|por ?qu[eé]|porq|deber[ií]as|te olvidaste|olvidaste|falt[aó]|wrong|should|why|don'?t|stop)\b/i;
 
 type Payload = {
   hook_event_name?: string;
@@ -19,56 +20,81 @@ type Payload = {
 };
 
 // Small identifying fields of a tool call (no bodies, no file contents).
-const TARGET_KEYS = ["file_path", "path", "action", "cardId", "cardIdOrUrl", "listId", "skill", "query", "url", "subagent_type"];
+const TARGET_KEYS = [
+  'file_path',
+  'path',
+  'action',
+  'cardId',
+  'cardIdOrUrl',
+  'listId',
+  'skill',
+  'query',
+  'url',
+  'subagent_type',
+];
 
 function target(input: Record<string, unknown> = {}): Record<string, string> {
   const out: Record<string, string> = {};
   for (const k of TARGET_KEYS) {
-    if (typeof input[k] === "string") out[k === "file_path" || k === "path" ? "file" : k] = (input[k] as string).slice(0, 200);
+    if (typeof input[k] === 'string')
+      out[k === 'file_path' || k === 'path' ? 'file' : k] = (input[k] as string).slice(0, 200);
   }
   return out;
 }
 
 function handle(p: Payload): void {
-  const sid = p.session_id ?? "";
+  const sid = p.session_id ?? '';
   switch (p.hook_event_name) {
-    case "PostToolUseFailure": {
-      const command = typeof p.tool_input?.command === "string" ? p.tool_input.command.slice(0, 500) : undefined;
-      logEvent("failure", { tool: p.tool_name, ...(command ? { command } : target(p.tool_input)), error: String(p.error ?? "").slice(0, 500) }, sid);
+    case 'PostToolUseFailure': {
+      const command =
+        typeof p.tool_input?.command === 'string' ? p.tool_input.command.slice(0, 500) : undefined;
+      logEvent(
+        'failure',
+        {
+          tool: p.tool_name,
+          ...(command ? { command } : target(p.tool_input)),
+          error: String(p.error ?? '').slice(0, 500),
+        },
+        sid,
+      );
       return;
     }
-    case "PostToolUse": {
-      if (p.tool_name !== "Bash") {
-        logEvent("tool", { tool: p.tool_name, ...target(p.tool_input) }, sid);
+    case 'PostToolUse': {
+      if (p.tool_name !== 'Bash') {
+        logEvent('tool', { tool: p.tool_name, ...target(p.tool_input) }, sid);
         return;
       }
-      const command = String(p.tool_input?.command ?? "");
-      const out = `${p.tool_response?.stdout ?? ""}\n${p.tool_response?.stderr ?? ""}`;
-      logEvent("bash", { command: command.slice(0, 500), interrupted: !!p.tool_response?.interrupted }, sid);
+      const command = String(p.tool_input?.command ?? '');
+      const out = `${p.tool_response?.stdout ?? ''}\n${p.tool_response?.stderr ?? ''}`;
+      logEvent(
+        'bash',
+        { command: command.slice(0, 500), interrupted: !!p.tool_response?.interrupted },
+        sid,
+      );
       if (/artisan test|node --test/.test(command)) {
         const summary = parseTestSummary(out);
-        if (summary) logEvent("tests", { command: command.slice(0, 200), ...summary }, sid);
+        if (summary) logEvent('tests', { command: command.slice(0, 200), ...summary }, sid);
       }
       return;
     }
-    case "UserPromptSubmit": {
-      const prompt = p.prompt ?? "";
-      logEvent("prompt", { text: prompt.slice(0, 2000), correction: CORRECTION.test(prompt) }, sid);
+    case 'UserPromptSubmit': {
+      const prompt = p.prompt ?? '';
+      logEvent('prompt', { text: prompt.slice(0, 2000), correction: CORRECTION.test(prompt) }, sid);
       return;
     }
-    case "Stop":
-      logEvent("stop", {}, sid);
+    case 'Stop':
+      logEvent('stop', {}, sid);
       return;
   }
 }
 
 const [, , cmd, pbi, phase, state] = process.argv;
-if (cmd === "phase") {
-  logEvent("phase", { pbi, phase, state });
+if (cmd === 'phase') {
+  logEvent('phase', { pbi, phase, state });
   process.exit(0);
 }
 
-readStdin((raw) => {
+readStdin(raw => {
   try {
     handle(JSON.parse(raw) as Payload);
   } catch {

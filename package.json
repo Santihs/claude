@@ -5,10 +5,18 @@
   "description": "Personal Claude Code harness: rules, hooks, skills, agents, evals",
   "scripts": {
     "test": "bun test",
-    "release": "bunx --bun release-it"
+    "release": "bunx --bun release-it",
+    "lint": "bunx --bun oxlint",
+    "format": "bunx --bun prettier --check .",
+    "check": "bunx --bun prettier --write . && bunx --bun oxlint --fix",
+    "typecheck": "bunx tsc --noEmit"
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "12.0.2",
-    "release-it": "21.0.2"
+    "@types/bun": "^1.4.5",
+    "oxlint": "1.63.0",
+    "prettier": "3.8.1",
+    "release-it": "21.0.2",
+    "typescript": "5.9.3"
   }
 }

@@ -1,0 +1,24 @@
+{
+  "plugins": ["typescript", "import"],
+  "rules": {
+    "@typescript-eslint/array-type": [
+      "error",
+      {
+        "default": "array"
+      }
+    ],
+    "@typescript-eslint/ban-ts-comment": "error",
+    "@typescript-eslint/consistent-type-imports": "error",
+    "no-shadow": "error",
+    "no-unused-vars": [
+      "warn",
+      {
+        "caughtErrors": "none",
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "import/no-duplicates": "error"
+  },
+  "ignorePatterns": ["node_modules/**", "templates/**"]
+}

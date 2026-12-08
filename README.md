@@ -6,7 +6,11 @@ Cross-platform (Debian + Windows): every script is TypeScript run by Bun, no dep
 Status: in progress. Hooks are generalized from a client project harness; per-repo config in `.claude/harness.json`:
 
 ```json
-{ "protectedBranches": ["main", "dev"], "testCommand": "pnpm test", "worktreeTestCommand": "sh scripts/t.sh {n}" }
+{
+  "protectedBranches": ["main", "dev"],
+  "testCommand": "pnpm test",
+  "worktreeTestCommand": "sh scripts/t.sh {n}"
+}
 ```
 
 Test: `bun test hooks/`
