@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,8 +26,13 @@ function run(command: string, testCmd: string) {
   return { result: r.status === 2 ? 'block' : 'allow', stderr: r.stderr };
 }
 
-const GREEN = "echo '  Tests:    49 passed (213 assertions)'";
-const RED = "echo '  Tests:    1 failed, 48 passed'; exit 1";
+// Fake suites run through `shell: true`: sh on POSIX, cmd.exe on Windows. A bun one-liner behaves the
+// same in both (no `;`, `exit`, `pwd` or single-quoted words at shell level).
+const bunEval = (js: string) => `"${process.execPath}" -e "${js}"`;
+const GREEN = bunEval("console.log('  Tests:    49 passed (213 assertions)')");
+const RED = bunEval("console.log('  Tests:    1 failed, 48 passed'); process.exit(1)");
+// Same directory however it is spelled (8.3 short name, `/` vs `\\`).
+const real = (p: string) => realpathSync.native(p);
 
 test('commands other than gh pr create are not gated (tests never run)', () => {
   for (const cmd of [
@@ -112,7 +117,12 @@ test('the gate result is written to the event log', () => {
 // ---- worktrees (#67): the suite runs where `gh pr create` runs ----
 import { repoWithWorktree } from './_fixtures.ts';
 
-function gate(command: string, cwd: string, testCmd = `pwd > ${join(dir, 'ran-in')}; ${GREEN}`) {
+const RAN_IN = join(dir, 'ran-in');
+const RECORD_CWD = bunEval(
+  `require('fs').writeFileSync('${RAN_IN.replaceAll('\\', '/')}', process.cwd()); console.log('  Tests:    49 passed')`,
+);
+
+function gate(command: string, cwd: string, testCmd = RECORD_CWD) {
   const env = {
     ...process.env,
     CLAUDE_PROJECT_DIR: cwd,
@@ -124,19 +134,17 @@ function gate(command: string, cwd: string, testCmd = `pwd > ${join(dir, 'ran-in
     env,
     encoding: 'utf8',
   });
-  const ranIn = existsSync(join(dir, 'ran-in'))
-    ? readFileSync(join(dir, 'ran-in'), 'utf8').trim()
-    : null;
-  rmSync(join(dir, 'ran-in'), { force: true });
+  const ranIn = existsSync(RAN_IN) ? real(readFileSync(RAN_IN, 'utf8').trim()) : null;
+  rmSync(RAN_IN, { force: true });
   return { result: r.status === 2 ? 'block' : 'allow', stderr: r.stderr, ranIn };
 }
 
 test('gh pr create from a worktree runs the suite in that worktree, not in the main checkout', () => {
   const { main, wt } = repoWithWorktree('test-gate-wt-');
-  assert.equal(gate('gh pr create --base dev', wt).ranIn, wt, 'session cwd = worktree');
+  assert.equal(gate('gh pr create --base dev', wt).ranIn, real(wt), 'session cwd = worktree');
   assert.equal(
     gate(`cd ${wt} && gh pr create --base dev`, main).ranIn,
-    wt,
+    real(wt),
     'cd <worktree> && gh pr create',
   );
 });
@@ -145,7 +153,7 @@ test('gh pr create in the main checkout still runs the suite there', () => {
   const { main } = repoWithWorktree('test-gate-main-');
   const r = gate('gh pr create --base dev', main);
   assert.equal(r.result, 'allow');
-  assert.equal(r.ranIn, main);
+  assert.equal(r.ranIn, real(main));
 });
 
 test('suite comes from .claude/harness.json: worktreeTestCommand with {n} in a worktree, testCommand in main', async () => {
@@ -215,6 +223,6 @@ test('the gate event records the directory and branch that were tested', () => {
     .split('\n')
     .map(l => JSON.parse(l));
   const g = lines.filter(l => l.event === 'gate').at(-1);
-  assert.equal(g.data.dir, wt);
+  assert.equal(real(g.data.dir), real(wt));
   assert.equal(g.data.branch, 'infra/67-x');
 });

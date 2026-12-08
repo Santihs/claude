@@ -1,0 +1,2 @@
+# LF everywhere: prettier enforces endOfLine lf; Windows autocrlf would check out CRLF.
+* text=auto eol=lf

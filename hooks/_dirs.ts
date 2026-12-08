@@ -18,9 +18,11 @@ export const gitOut = (dir: string, args: string[]): string | null => {
   }
 };
 
-// A path we can resolve without a shell: no expansions, no `cd -`.
+// A path we can resolve without a shell: no expansions, no `cd -`. Bash expands `~` only at the start
+// of a word, so `~`/`~/x` is HOME, `~user` needs a shell, and a mid-word `~` (Windows 8.3 short
+// names like RUNNER~1) is literal.
 export function staticPath(p: string | undefined): string | null {
-  if (!p || p === '-' || /[$`*?{}~]/.test(p.replace(/^~(?=\/|$)/, ''))) return null;
+  if (!p || p === '-' || /[$`*?{}]/.test(p) || /^~(?!\/|$)/.test(p)) return null;
   if (p === '~' || p.startsWith('~/')) return homedir() + p.slice(1);
   return p;
 }
