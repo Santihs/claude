@@ -1,0 +1,21 @@
+name: evals
+# L2/L3 evals cost tokens: manual or weekly, never on every push.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --global @anthropic-ai/claude-code
+      - run: claude plugin eval . --no-publish --trust-plugin --max-cost-usd 3 --threshold 0.66 --json evals/results/ci.json
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: evals/results/

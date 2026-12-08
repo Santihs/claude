@@ -9,7 +9,10 @@
     "lint": "bunx --bun oxlint",
     "format": "bunx --bun prettier --check .",
     "check": "bunx --bun prettier --write . && bunx --bun oxlint --fix",
-    "typecheck": "bunx tsc --noEmit"
+    "typecheck": "bunx tsc --noEmit",
+    "lint:skills": "bun tools/lint-skills.ts",
+    "eval": "claude plugin eval . --no-publish --trust-plugin --max-cost-usd 3",
+    "eval:triggers": "claude plugin eval . --tag trigger --runs 1 --no-publish --trust-plugin --max-cost-usd 1"
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "12.0.2",

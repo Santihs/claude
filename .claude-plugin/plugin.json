@@ -1,0 +1,6 @@
+{
+  "name": "santihs-harness",
+  "version": "0.0.0",
+  "description": "Personal harness: card, spec, branch-review, pr-desc, resume-checkpoint and verify-notes skills; implementer and reviewer agents",
+  "author": { "name": "santihs" }
+}
