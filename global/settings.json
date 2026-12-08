@@ -5,10 +5,40 @@
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "bun \"$HOME/.claude/harness/hooks/guard-git.ts\"", "timeout": 30 },
-          { "type": "command", "command": "bun \"$HOME/.claude/harness/hooks/test-gate.ts\"", "timeout": 600 }
+          {
+            "type": "command",
+            "command": "bun \"{{CLAUDE_DIR}}/harness/hooks/guard-git.ts\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "bun \"{{CLAUDE_DIR}}/harness/hooks/test-gate.ts\"",
+            "timeout": 600
+          }
         ]
       }
     ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bun \"{{CLAUDE_DIR}}/harness/statusline/statusline.ts\""
+  },
+  "enabledPlugins": {
+    "caveman@caveman": true,
+    "claude-obsidian@claude-obsidian-marketplace": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-obsidian-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "AgriciDaniel/claude-obsidian"
+      }
+    },
+    "caveman": {
+      "source": {
+        "source": "github",
+        "repo": "JuliusBrussee/caveman"
+      }
+    }
   }
 }
