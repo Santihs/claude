@@ -16,6 +16,16 @@
             "timeout": 600
           }
         ]
+      },
+      {
+        "matcher": "Read|Edit|Write|Grep|Glob|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"{{CLAUDE_DIR}}/harness/hooks/guard-secrets.ts\"",
+            "timeout": 10
+          }
+        ]
       }
     ]
   },
@@ -40,5 +50,18 @@
         "repo": "JuliusBrussee/caveman"
       }
     }
+  },
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/.credentials.json)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.p12)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(gh pr merge:*)"
+    ]
   }
 }
