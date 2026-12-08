@@ -1,5 +1,11 @@
 # claude
 
+[![ci](https://img.shields.io/github/actions/workflow/status/Santihs/claude/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/Santihs/claude/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/Santihs/claude?style=flat-square)](https://github.com/Santihs/claude/releases/latest)
+![Bun](https://img.shields.io/badge/Bun-1.4.5-f9f1e1?style=flat-square&logo=bun&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white)
+![Platforms](https://img.shields.io/badge/platforms-Debian%20%7C%20Windows-555?style=flat-square)
+
 Personal Claude Code harness: global rules, hooks, skills, agents, project templates and evals.
 Cross-platform (Debian + Windows): every hook and tool is TypeScript run by Bun, with no runtime dependencies
 (dev tools only: oxlint, prettier, typescript, release-it).
