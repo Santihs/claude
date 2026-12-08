@@ -18,10 +18,15 @@
 
 import { resolve } from 'node:path';
 import { gitOut, mainCheckout, staticPath, walkSegments } from './_dirs.ts';
-import { loadConfig } from './_config.ts';
+import { DEFAULTS, loadConfig } from './_config.ts';
 
-const ROOT = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
-const PROTECTED = loadConfig(mainCheckout(ROOT) ?? ROOT).protectedBranches;
+// Protected branches come from the .claude/harness.json of the repo the git command runs in (not the
+// session's project): `cd other-repo && git commit` uses other-repo's rules. Unknown dir → defaults.
+let PROTECTED: string[] = DEFAULTS.protectedBranches;
+const protectedFor = (dir: string | null): string[] =>
+  dir === null
+    ? DEFAULTS.protectedBranches
+    : loadConfig(mainCheckout(dir) ?? dir).protectedBranches;
 const RULES =
   'Harness rule: agents never merge or write to protected branches; ask the human to run it.';
 
@@ -222,6 +227,7 @@ function main(raw: string): void {
       (sub === 'push' || ['commit', 'merge', 'cherry-pick', 'revert', 'pull'].includes(sub))
     ) {
       const branch = currentBranch(call.dir, call.repoOpts);
+      PROTECTED = protectedFor(call.dir);
       if (sub === 'push') checkPush(call.args, branch);
       else if (sub === 'pull') checkPull(call.args, branch);
       else if (isProtected(branch))
