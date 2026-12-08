@@ -42,7 +42,7 @@ jobs:
         if: steps.seen.outputs.cache-hit != 'true' || inputs.force
         run: |
           bun install --global @anthropic-ai/claude-code
-          claude plugin eval . --runs 3 --no-publish --trust-plugin --max-cost-usd 3 \
+          claude plugin eval . --no-publish --trust-plugin --max-cost-usd 3 \
             --json evals/results/ci.json --report evals/results/report.html
         env:
           # Subscription token from `claude setup-token` (same as the PR review). Use ANTHROPIC_API_KEY to bill the API instead.

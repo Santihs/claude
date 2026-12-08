@@ -32,3 +32,8 @@ Lesson (2026-12-08): `card-plan-stop` failed 2/3 because the case was unfair (em
 the skill correctly stopped at the gate). Split into `card-gate-stop` (empty repo → must stop at gate) and
 `card-plan` (code inline in the prompt → must plan with tests first and stop): 3/3 judge votes PASS.
 Always read the trace (`--keep-temp`) before changing a skill because of an eval failure.
+
+Lesson 2 (2026-12-08): behavior cases scored the same with and without the harness (Δ 0) because the prompt
+said "stop for my approval": plain Claude obeyed the prompt, so the case measured the prompt, not the skill.
+Rule: **a case prompt must not describe the behavior the skill is supposed to cause.** After removing the hint,
+`card-plan`: with 1.00, without 0.33, Δ +0.67. Runs per case live in each `prompt.md` (triggers 1, behavior 3).

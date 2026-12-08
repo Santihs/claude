@@ -43,7 +43,7 @@ if (import.meta.main && process.argv.includes('--fingerprint')) {
   }
   const out = join(REPO, 'evals', 'results', `weekly-${now.slice(0, 10)}.json`);
   mkdirSync(join(REPO, 'evals', 'results'), { recursive: true });
-  const args = ['plugin', 'eval', '.', '--runs', '3', '--no-publish', '--trust-plugin'];
+  const args = ['plugin', 'eval', '.', '--no-publish', '--trust-plugin'];
   const r = spawnSync('claude', [...args, '--max-cost-usd', '3', '--json', out], {
     cwd: REPO,
     stdio: 'inherit',
