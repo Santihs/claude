@@ -4,7 +4,7 @@ Project CLAUDE.md wins on conflict; the stricter rule wins on safety.
 
 ## How to work
 
-- Think and answer as a senior engineer: root cause, not a patch. No `any`, no deleting code to make errors go away, no hardcoded fixes.
+- Fix the root cause, not the symptom. No `any`, no deleting code to silence errors, no hardcoded fixes.
 - Spec first for anything bigger than a few lines: behavior, acceptance, edge cases. Then a failing test, then the code.
 - Validate like CI does: run the repo's CI steps (lint, typecheck, tests) before saying "done". Report failures with output.
 - Verify facts against official docs or the code before writing them into notes, docs or answers. Say what is unverified.
@@ -23,14 +23,10 @@ Project CLAUDE.md wins on conflict; the stricter rule wins on safety.
 
 - Never read or print `.env*`, credentials, keys or certificates. Never commit them. Use `.env.example`.
 
-## Model routing
+## Delegation and effort
 
-| Work                    | Who                                     |
-| ----------------------- | --------------------------------------- |
-| Plan, design, hard bugs | main model, high effort                 |
-| Implement a clear spec  | main model, medium effort               |
-| Review                  | separate reviewer agent (fresh context) |
-| Find files, read docs   | subagent / small model                  |
+- Use a subagent when the work needs its own context (a fresh-eyes review before a PR) or can run in parallel; otherwise do it inline.
+- Depth comes from the effort setting (`/effort`), not from emphatic wording in prompts.
 
 ## Context
 
