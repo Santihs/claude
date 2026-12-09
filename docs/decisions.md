@@ -2,6 +2,12 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-08 — install removes files the repo dropped
+
+- **Context:** PR #2 review: `install.ts` never deleted and rewrote the ledger with current files only, so a skill/agent removed from the repo kept loading from `~/.claude` and `sync.ts` could never report `removed-from-repo`.
+- **Decision:** install compares with the previous ledger. A dropped file unchanged since install is backed up and deleted; a hand-edited one is kept and its ledger entry carried forward, so sync keeps reporting it until the human decides. No readable ledger → nothing is removed. Only ledger paths are ever touched.
+- **Consequences:** removing a skill/agent from the repo now takes effect on the next install.
+
 ## 2026-12-08 — Unhobble the harness for Opus 5.x
 
 - **Context:** "Unhobbling agent harnesses" (claude.dev, 2026-12-08): verification rituals, how-to-think rules, fixed steps, forced delegation and overlapping tools add cost without accuracy on Opus 5.x. Baseline evals: `card-plan` 1.00, `card-gate-stop` 1.00 (3 runs each).

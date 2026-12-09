@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { install } from '../install.ts';
 import { drift } from '../sync.ts';
-import { mergeSettings } from './_manifest.ts';
+import { hash, mergeSettings } from './_manifest.ts';
 
 const REPO = resolve(import.meta.dir, '..');
 const fresh = () => mkdtempSync(join(tmpdir(), 'harness-install-'));
@@ -61,4 +61,51 @@ test('mergeSettings unions permission arrays without duplicates', () => {
     { permissions: { deny: ['A', 'B'] } },
   ) as any;
   expect(m.permissions.deny).toEqual(['A', 'B']);
+});
+
+// A file the repo no longer ships: install it by hand and record it in the ledger, as an earlier install would.
+const staleSetup = (content = 'old agent') => {
+  const dir = fresh();
+  install(REPO, dir);
+  const file = join(dir, 'agents', 'old.md');
+  writeFileSync(file, content);
+  const ledgerFile = join(dir, 'harness', 'manifest.json');
+  const ledger = JSON.parse(readFileSync(ledgerFile, 'utf8'));
+  ledger.files['agents/old.md'] = hash(file);
+  writeFileSync(ledgerFile, JSON.stringify(ledger));
+  return { dir, file };
+};
+
+test('removed from repo, unedited: install backs it up and deletes it; no drift after', () => {
+  const { dir, file } = staleSetup();
+  const actions = install(REPO, dir, { now: new Date('2026-02-01T00:00:00Z') });
+  const act = actions.find(a => a.path === 'agents/old.md');
+  expect(act?.kind).toBe('remove');
+  expect(act?.backup).toContain('harness-2026-02-01');
+  expect(existsSync(file)).toBe(false);
+  expect(readFileSync(act!.backup!, 'utf8')).toBe('old agent');
+  expect(drift(REPO, dir)).toEqual([]);
+});
+
+test('removed from repo but edited by hand: kept, and sync keeps reporting it', () => {
+  const { dir, file } = staleSetup();
+  writeFileSync(file, 'my edits');
+  const actions = install(REPO, dir);
+  expect(actions.find(a => a.path === 'agents/old.md')?.kind).toBe('kept-edited');
+  expect(readFileSync(file, 'utf8')).toBe('my edits');
+  expect(drift(REPO, dir)).toEqual([{ path: 'agents/old.md', state: 'removed-from-repo' }]);
+});
+
+test('dry run reports the removal and deletes nothing', () => {
+  const { dir, file } = staleSetup();
+  const actions = install(REPO, dir, { dryRun: true });
+  expect(actions.find(a => a.path === 'agents/old.md')?.kind).toBe('remove');
+  expect(existsSync(file)).toBe(true);
+});
+
+test('unreadable ledger: install still works and removes nothing', () => {
+  const { dir, file } = staleSetup();
+  writeFileSync(join(dir, 'harness', 'manifest.json'), '{not json');
+  expect(() => install(REPO, dir)).not.toThrow();
+  expect(existsSync(file)).toBe(true);
 });
