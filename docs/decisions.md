@@ -2,6 +2,12 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-08 — Unhobble the harness for Opus 5.x
+
+- **Context:** "Unhobbling agent harnesses" (claude.dev, 2026-12-08): verification rituals, how-to-think rules, fixed steps, forced delegation and overlapping tools add cost without accuracy on Opus 5.x. Baseline evals: `card-plan` 1.00, `card-gate-stop` 1.00 (3 runs each).
+- **Decision:** global rules state outcomes, not how to think; the model-routing table becomes "delegate when it needs its own context or runs in parallel; depth via effort". `/card` keeps the gate, the plan stop, phase logging (with its reason) and the retro; steps 3–6 become a Definition of Done; dropped "run the suite twice", "smallest change to green", "tee every red run". `--autonomous` states its budget and reports Blockers in the PR. `implementer` agent removed (duplicated `/card`).
+- **Consequences:** first rewrite dropped both cases to 0.78: "go ahead" in the prompt was read as plan approval once the rule lost its reason. Stating why the stop exists restored 1.00/1.00; `card-plan` cost $0.35 → $0.27. Hooks unchanged: guardrails stay in code. Lesson: when trimming a kept rule, keep its _why_.
+
 ## 2026-12-08 — LF line endings on every OS
 
 `.gitattributes` sets `* text=auto eol=lf`. The Windows CI runner has `core.autocrlf=true`, so checkout wrote CRLF and `prettier --check` (`endOfLine: 'lf'`) failed on all 88 files. Pinning the endings in the repo covers CI and local Windows clones alike, instead of a CI-only `autocrlf false`. With format passing, Windows `bun test` exposed a hook bug: `staticPath` rejected any `~`, so 8.3 short paths (`C:\Users\RUNNER~1\...`) failed closed; now only a word-initial `~` is treated as an expansion.
