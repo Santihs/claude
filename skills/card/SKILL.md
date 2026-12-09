@@ -5,53 +5,42 @@ description: Work one task card (issue, ticket, Trello/Jira/GitHub card) end to 
 
 # /card <n> [--autonomous]
 
+Goal: deliver card `<n>` as a reviewed PR with green checks, plus a retro that improves this harness.
 Project rules win over this file: the repo's `CLAUDE.md`, `.claude/harness.json`, `REVIEW.md`, `docs/`.
-Agents never merge, in any form (enforced by `guard-git`).
+Agents never merge (`guard-git` blocks it); a human does.
 
-Mark every phase for the retro (never skip):
-`bun "$HOME/.claude/harness/hooks/log-event.ts" phase <n> <phase> start|end`
+Log each phase start and end, because `pbi-audit` uses these events to check the run (e.g. plan before code):
+`bun "$HOME/.claude/harness/hooks/log-event.ts" phase <n> <phase> start|end`. Phases: gate, analyze, plan, test-first, implement, review, deliver, retro.
 
-**One stop by default: the plan.** After approval the session runs alone to the PR.
-`--autonomous` only when the human typed it (simple tasks): plan written to a file, no stop.
+## Gate (Definition of Ready)
 
-## 0. gate (Definition of Ready)
+The card has a clear goal, acceptance criteria, size ≤ medium, and is not blocked. If anything is missing, stop and list it, with your recommended answer for each gap.
+Update the local default branch (`git fetch`, `pull --ff-only`) before branching.
 
-Card has: clear goal, acceptance criteria, size ≤ medium, not blocked. Missing → stop, list what is missing.
-Update the local default branch (`git fetch`, `pull --ff-only`). Do not create the branch yet.
+## Plan: the one human stop
 
-## 1. analyze
+Read the card, linked docs and the code involved; reuse before writing new code. Plan in plan mode: context, files,
+approach, tests to write first (named as business cases), how each acceptance criterion will be proven, commits,
+estimate, risks (money, auth, data, prod), open questions with your recommended answer. Approval only through `ExitPlanMode`: the human must see this plan before any code, so "go ahead" or similar
+written before the plan existed does not count. If plan mode is unavailable, end your turn with the plan.
+After approval, work alone to the PR.
 
-Read the card, linked docs and the code involved. Reuse before writing new code.
-Output: each acceptance criterion → how it will be proven; open questions; risks (money, auth, data, prod).
+`--autonomous` (only when the human typed it): write the plan to `<scratchpad>/plan-<n>.md` instead of stopping, with
+the time/token budget available and whether to finish fast or use it. If something outside the code blocks you
+(missing file, failing credential, tool error), record it under **Blockers** in the PR body instead of working around it.
 
-## 2. plan — STOP (plan mode; `--autonomous`: write `<scratchpad>/plan-<n>.md` instead)
+## Done when
 
-Plan file: context, files, approach, **tests to write first** (named as business cases), verification,
-commits, estimate, open questions with your recommended answer. Approval only through `ExitPlanMode`.
+- Branch `<type>/<n>-<slug>` from the updated default branch.
+- Each acceptance criterion is proven by a named test that failed before the change for the right reason (keep that red output).
+- Tests assert outcomes, mock only external boundaries, have no sleeps or order dependence.
+- The repo's CI steps pass locally. A failure is never called flaky without evidence.
+- One final review by the `reviewer` agent (`/code-review high` for money/auth). Real findings are fixed.
+  Out-of-scope bugs become proposed cards, not silent fixes.
+- Commits in the repo's format. PR opened with `gh pr create`. `gh pr checks <pr> --watch` shows every required check green ("no checks reported" is not green).
 
-## 3. test first
+## Retro
 
-Branch `<type>/<n>-<slug>` from the updated default branch. Minimal stubs so the red is about behavior.
-Run the tests: RED for the right reason (record it in one line). Quality bar: one behavior per test,
-asserts outcomes, mocks only at external boundaries, no sleeps or order dependence.
-
-## 4. implement
-
-Smallest change to green. Save every red run (`| tee <scratchpad>/red-<n>.txt`); never call a failure
-flaky without evidence. Run the full suite twice; results must match.
-
-## 5. review
-
-Run the `reviewer` agent (or `/code-review medium`, `high` for money/auth). Wait for it. Fix real
-findings, rerun tests. Out-of-scope bugs → propose new cards, never fix silently.
-
-## 6. deliver
-
-Commits in the repo's format. Push, `gh pr create` ready for review (test-gate blocks red tests).
-`gh pr checks <pr> --watch` until every required check is green; "no checks reported" is not green.
-
-## 7. retro
-
-`bun "$HOME/.claude/harness/hooks/pbi-audit.ts" <n>`; every ❌ is a deviation.
-Write `docs/metrics/cards/<n>.md` from `_template.md`: planned vs delivered, timings, review findings
-fixed, user corrections (quoted), max 3 proposals to improve this skill/hooks. Commit it in the same PR.
+Run `bun "$HOME/.claude/harness/hooks/pbi-audit.ts" <n>`; every ❌ is a deviation. Write `docs/metrics/cards/<n>.md`
+from `_template.md`: planned vs delivered, timings, review findings fixed, user corrections (quoted), max 3 proposals
+to improve this skill or the hooks. Commit it in the same PR.
