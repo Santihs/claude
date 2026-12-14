@@ -281,3 +281,30 @@ test('ignores payloads without a command', () => {
   const r = spawnSync(process.execPath, [HOOK], { input: '{}', encoding: 'utf8' });
   assert.equal(r.status, 0);
 });
+
+// --- 2026-12-13: Git Bash paths on Windows (/c/x) and saying why a branch is unknown ---
+function runErr(command: string, cwd?: string) {
+  return spawnSync(process.execPath, [HOOK], {
+    input: JSON.stringify({ ...(cwd ? { cwd } : {}), tool_input: { command } }),
+    env: { ...process.env, CLAUDE_PROJECT_DIR: main },
+    encoding: 'utf8',
+  });
+}
+const msys = (p: string) =>
+  p.replace(/^([A-Za-z]):[\\/]/, (_, d) => `/${d.toLowerCase()}/`).replaceAll('\\', '/');
+
+test(
+  '#3 cd into a worktree with a Git Bash path (/c/…) resolves its branch on Windows',
+  { skip: process.platform !== 'win32' },
+  () => {
+    assert.equal(runIn(`cd ${msys(wt)} && git merge dev`, main), 'allow');
+    assert.equal(runIn(`git -C ${msys(wt)} commit -m x`, main), 'allow');
+    assert.equal(runIn(`cd ${msys(wtMain)} && git commit -m x`, main), 'block', 'still protected');
+  },
+);
+
+test('#3 an unresolved branch blocks and says why', () => {
+  assert.match(runErr('cd /nonexistent-1213 && git commit -m x', main).stderr, /does not exist/);
+  assert.match(runErr('cd $X && git commit -m x', main).stderr, /cannot be known statically/);
+  assert.match(runErr(`cd ${wtParent} && git commit -m x`, main).stderr, /not a git repo/);
+});

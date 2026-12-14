@@ -3,7 +3,8 @@
 // Non-Bash tools are logged by name + target only (file, action, ids), never their content. Never blocks (exit 0).
 // CLI phase markers (used by the /pbi skill):
 //   node .claude/hooks/log-event.ts phase <pbi> <phase> start|end
-import { logEvent, parseTestSummary, readStdin } from './_events.ts';
+import { worktreeTree } from './_dirs.ts';
+import { logEvent, parseTestSummary, projectDir, readStdin } from './_events.ts';
 
 // Words that usually mean the user is correcting Claude (es/en). A flag, not a verdict: reviewed in the retro.
 const CORRECTION =
@@ -12,6 +13,7 @@ const CORRECTION =
 type Payload = {
   hook_event_name?: string;
   session_id?: string;
+  cwd?: string;
   tool_name?: string;
   tool_input?: Record<string, unknown>;
   tool_response?: { stdout?: string; stderr?: string; interrupted?: boolean };
@@ -72,12 +74,22 @@ function handle(p: Payload): void {
         sid,
       );
       if (
-        /artisan test|node --test|\b(bun|pnpm|npm|yarn) (run )?test\b|vitest|jest|pytest|dotnet test|go test/.test(
+        /artisan test|test-worktree|node --test|\b(bun|pnpm|npm|yarn) (run )?test\b|vitest|jest|pytest|dotnet test|go test/.test(
           command,
         )
       ) {
         const summary = parseTestSummary(out);
-        if (summary) logEvent('tests', { command: command.slice(0, 200), ...summary }, sid);
+        // A green run records the working-tree fingerprint: test-gate reuses it if nothing changed since.
+        const tree =
+          summary && summary.failed === 0 && summary.passed > 0
+            ? worktreeTree(p.cwd || projectDir())
+            : null;
+        if (summary)
+          logEvent(
+            'tests',
+            { command: command.slice(0, 200), ...summary, ...(tree ? { tree } : {}) },
+            sid,
+          );
       }
       return;
     }

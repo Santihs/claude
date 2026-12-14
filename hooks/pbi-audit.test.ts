@@ -201,3 +201,40 @@ test("the audit run from a worktree reads the main checkout's log (#67)", async 
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).phases.plan, 136);
 });
+
+// ---- 2026-12-13: parallel sessions share one log ----
+const sbash = (s: number, sid: string, command: string) => ({
+  ts: t(s),
+  session_id: sid,
+  event: 'bash',
+  data: { command },
+});
+const mark = (s: number, sid: string, n: string, p: string, st: string) => [
+  phase(s, p, st, n),
+  sbash(s, sid, `bun ~/.claude/harness/hooks/log-event.ts phase ${n} ${p} ${st}`),
+];
+
+test("#4 another session's card does not end the run or leak its events", () => {
+  const r = audit([
+    ...mark(0, 'A', '31', 'gate', 'start'),
+    ...mark(5, 'A', '31', 'gate', 'end'),
+    ...mark(6, 'B', '82', 'gate', 'start'), // parallel session
+    ...mark(7, 'A', '31', 'plan', 'start'),
+    sbash(8, 'B', 'git switch -c feat/82-x origin/dev'), // B's branch, before A's plan
+    ...mark(150, 'A', '31', 'plan', 'end'),
+    sbash(151, 'A', 'git switch -c test/31-x origin/dev'),
+  ]);
+  assert.deepEqual(r.violations, []);
+  assert.equal(r.phases.gate, 5);
+  assert.equal(r.phases.plan, 143);
+});
+
+test("#4 a new card's gate in the same session still ends the run", () => {
+  const r = audit([
+    ...mark(0, 'A', '31', 'gate', 'start'),
+    ...mark(5, 'A', '31', 'gate', 'end'),
+    ...mark(6, 'A', '40', 'gate', 'start'),
+    sbash(8, 'A', 'git switch -c feat/40-x origin/dev'),
+  ]);
+  assert.deepEqual(r.violations, []);
+});

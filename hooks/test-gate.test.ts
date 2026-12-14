@@ -3,7 +3,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, readFileSync, existsSync, realpathSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -226,3 +234,89 @@ test('the gate event records the directory and branch that were tested', () => {
   assert.equal(real(g.data.dir), real(wt));
   assert.equal(g.data.branch, 'infra/67-x');
 });
+
+// ---- 2026-12-13 parallel cards (docs/specs/2026-12-13-parallel-cards.md) ----
+
+const setHarness = (main: string, cfg: object) =>
+  writeFileSync(join(main, '.claude', 'harness.json'), JSON.stringify(cfg));
+
+test('#1 worktree without worktreeTestCommand uses scripts/test-worktree.sh <n> when the repo has it', async () => {
+  const { suiteCommand } = await import('./_dirs.ts');
+  const { main, wt } = repoWithWorktree('test-gate-runner-');
+  setHarness(main, { testCommand: 'php artisan test' });
+  mkdirSync(join(wt, 'scripts'));
+  writeFileSync(join(wt, 'scripts', 'test-worktree.sh'), 'echo ok\n');
+  assert.equal(suiteCommand(wt), 'sh scripts/test-worktree.sh 67');
+  assert.equal(suiteCommand(main), 'php artisan test', 'main checkout keeps testCommand');
+});
+
+test('#1 a suite command missing on this host blocks with a message naming worktreeTestCommand', () => {
+  const { main, wt } = repoWithWorktree('test-gate-missing-');
+  setHarness(main, { testCommand: 'no-such-runner-xyz artisan test' });
+  const r = gate('gh pr create', wt, '');
+  assert.equal(r.result, 'block');
+  assert.match(r.stderr, /not found on this host/);
+  assert.match(r.stderr, /worktreeTestCommand/);
+});
+
+test('#1 a recent green run on the same working tree is reused; a changed tree runs the suite', async () => {
+  const { worktreeTree } = await import('./_dirs.ts');
+  const { wt } = repoWithWorktree('test-gate-reuse-');
+  const logs = join(dir, 'reuse-logs');
+  mkdirSync(logs, { recursive: true });
+  const tree = worktreeTree(wt);
+  assert.ok(tree, 'fingerprint of the worktree');
+  const ev = (ts: string, data: object) =>
+    JSON.stringify({ ts, session_id: 'x', branch: 'infra/67-x', event: 'tests', data }) + '\n';
+  writeFileSync(
+    join(logs, `events-${new Date().toISOString().slice(0, 10)}.jsonl`),
+    ev(new Date().toISOString(), { passed: 49, failed: 0, tree }),
+  );
+  const call = () =>
+    spawnSync(process.execPath, [HOOK], {
+      input: JSON.stringify({ cwd: wt, tool_input: { command: 'gh pr create' } }),
+      env: { ...process.env, CLAUDE_PROJECT_DIR: wt, TEST_GATE_CMD: RED, CLAUDE_LOG_DIR: logs },
+      encoding: 'utf8',
+    });
+  assert.equal(call().status, 0, 'reused green run');
+  writeFileSync(join(wt, 'changed.txt'), 'x');
+  assert.equal(call().status, 2, 'tree changed → suite runs → red blocks');
+});
+
+test('#1 an old green run is not reused', async () => {
+  const { worktreeTree } = await import('./_dirs.ts');
+  const { wt } = repoWithWorktree('test-gate-old-');
+  const logs = join(dir, 'old-logs');
+  mkdirSync(logs, { recursive: true });
+  const old = new Date(Date.now() - 3 * 3600_000).toISOString();
+  writeFileSync(
+    join(logs, `events-${old.slice(0, 10)}.jsonl`),
+    JSON.stringify({
+      ts: old,
+      event: 'tests',
+      data: { passed: 3, failed: 0, tree: worktreeTree(wt) },
+    }) + '\n',
+  );
+  const r = spawnSync(process.execPath, [HOOK], {
+    input: JSON.stringify({ cwd: wt, tool_input: { command: 'gh pr create' } }),
+    env: { ...process.env, CLAUDE_PROJECT_DIR: wt, TEST_GATE_CMD: RED, CLAUDE_LOG_DIR: logs },
+    encoding: 'utf8',
+  });
+  assert.equal(r.status, 2);
+});
+
+test('#2 branches in skipGateBranches skip the gate; others without a card number still block', () => {
+  const { main, wt } = repoWithWorktree('test-gate-skip-', 'sync/main-into-dev-1213');
+  setHarness(main, { ...HARNESS_CFG, skipGateBranches: ['sync/*', 'hotfix/*'] });
+  assert.equal(gate('gh pr create', wt, '').result, 'allow', 'sync/* skipped');
+  const other = repoWithWorktree('test-gate-noskip-', 'spike-x');
+  const r = gate('gh pr create', other.wt, '');
+  assert.equal(r.result, 'block');
+  assert.match(r.stderr, /skipGateBranches/);
+});
+
+const HARNESS_CFG = {
+  protectedBranches: ['main', 'dev'],
+  testCommand: 'echo main-suite',
+  worktreeTestCommand: 'sh scripts/test-worktree.sh {n}',
+};

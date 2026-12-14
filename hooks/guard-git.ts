@@ -16,6 +16,7 @@
 // Fail closed: a directory that cannot be known statically (`cd $X`, `cd -`, quoted spaces) or that is not a
 // repo makes the branch UNKNOWN, and every branch-dependent write (commit, merge, plain push…) is blocked.
 
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gitOut, mainCheckout, staticPath, walkSegments } from './_dirs.ts';
 import { DEFAULTS, loadConfig } from './_config.ts';
@@ -39,23 +40,34 @@ function deny(reason: string): never {
 
 const UNKNOWN = '<unknown>';
 const branchCache = new Map<string, string>();
+let unknownWhy = ''; // why the last branch-dependent command's branch is UNKNOWN, for the message
 
 // Branch of the repo at `dir`, honoring --git-dir / --work-tree. `-c` is never forwarded: config can run code.
 // "" = detached HEAD (allowed, as before); UNKNOWN = unknown dir, missing dir or not a repo.
 function currentBranch(dir: string | null, repoOpts: string[]): string {
-  if (dir === null) return UNKNOWN;
+  if (dir === null) {
+    unknownWhy =
+      'its directory cannot be known statically (`cd $X`, `cd -`, quoted spaces): use a literal path';
+    return UNKNOWN;
+  }
+  if (!existsSync(dir)) {
+    unknownWhy = `${dir} does not exist`;
+    return UNKNOWN;
+  }
   const key = JSON.stringify([dir, repoOpts]);
   if (!branchCache.has(key)) {
     const branch = gitOut(dir, [...repoOpts, 'symbolic-ref', '--quiet', '--short', 'HEAD']);
     const isRepo = branch !== null || gitOut(dir, [...repoOpts, 'rev-parse', '--git-dir']) !== null;
     branchCache.set(key, branch ?? (isRepo ? '' : UNKNOWN));
   }
-  return branchCache.get(key)!;
+  const b = branchCache.get(key)!;
+  if (b === UNKNOWN) unknownWhy = `${dir} is not a git repo (git rev-parse failed there)`;
+  return b;
 }
 
 const isProtected = (name: string): boolean => PROTECTED.includes(name) || name === UNKNOWN;
 const label = (b: string): string =>
-  b === UNKNOWN ? 'a branch the hook cannot resolve' : `'${b}'`;
+  b === UNKNOWN ? `a branch the hook cannot resolve (${unknownWhy})` : `'${b}'`;
 
 type GitCall = { args: string[]; dir: string | null; repoOpts: string[] };
 

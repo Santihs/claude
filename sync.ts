@@ -1,8 +1,10 @@
 // Drift check between this repo and the installed harness, using the ledger written by install.ts.
 //   repo changed      → run `bun install.ts`
 //   installed edited  → someone edited ~/.claude directly: `bun sync.ts --pull` copies it back into the repo
+//   --project <dir>   → also reports <dir>/.claude/hooks/*.ts copies that differ from this repo's hooks/
+//                       (fix: delete the copies and point the project's settings at ~/.claude/harness/hooks/)
 // Exit 1 when there is drift (usable in scripts/CI).
-import { copyFileSync, existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeDir, entries, hash, LEDGER } from './tools/_manifest.ts';
 
@@ -13,8 +15,19 @@ export type Drift = {
     | 'installed-edited'
     | 'both-changed'
     | 'not-installed'
-    | 'removed-from-repo';
+    | 'removed-from-repo'
+    | 'project-copy-stale';
 };
+
+/** Hook files a project copied into its own .claude/hooks/ that no longer match this repo's hooks/. */
+export function projectCopies(repo: string, project: string): Drift[] {
+  const dir = join(project, '.claude', 'hooks');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter(f => existsSync(join(repo, 'hooks', f)))
+    .filter(f => hash(join(dir, f)) !== hash(join(repo, 'hooks', f)))
+    .map(f => ({ path: join('.claude', 'hooks', f), state: 'project-copy-stale' as const }));
+}
 
 export function drift(repo: string, dir: string): Drift[] {
   const ledgerFile = join(dir, LEDGER);
@@ -46,7 +59,11 @@ export function drift(repo: string, dir: string): Drift[] {
 if (import.meta.main) {
   const repo = import.meta.dir;
   const dir = claudeDir();
-  const found = drift(repo, dir);
+  const pi = process.argv.indexOf('--project');
+  const found = [
+    ...drift(repo, dir),
+    ...(pi > 0 && process.argv[pi + 1] ? projectCopies(repo, process.argv[pi + 1]) : []),
+  ];
   if (process.argv.includes('--pull')) {
     const map = new Map(entries(repo).map(e => [e.dst, e.src]));
     for (const d of found.filter(x => x.state === 'installed-edited')) {

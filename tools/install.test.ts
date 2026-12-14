@@ -109,3 +109,16 @@ test('unreadable ledger: install still works and removes nothing', () => {
   expect(() => install(REPO, dir)).not.toThrow();
   expect(existsSync(file)).toBe(true);
 });
+
+test('#6 sync --project reports hook copies in a project that differ from this repo', async () => {
+  const { projectCopies } = await import('../sync.ts');
+  const { mkdirSync, copyFileSync } = await import('node:fs');
+  const proj = fresh();
+  mkdirSync(join(proj, '.claude', 'hooks'), { recursive: true });
+  copyFileSync(join(REPO, 'hooks', 'guard-git.ts'), join(proj, '.claude', 'hooks', 'guard-git.ts'));
+  writeFileSync(join(proj, '.claude', 'hooks', 'test-gate.ts'), '// old copy\n');
+  writeFileSync(join(proj, '.claude', 'hooks', 'own-hook.ts'), '// project-only\n');
+  expect(projectCopies(REPO, proj)).toEqual([
+    { path: join('.claude', 'hooks', 'test-gate.ts'), state: 'project-copy-stale' },
+  ]);
+});

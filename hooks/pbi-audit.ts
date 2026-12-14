@@ -3,12 +3,14 @@
 //   node .claude/hooks/pbi-audit.ts <n> [--json] [--log <path>]
 // Checks: plan skipped, branch before plan approval, plan approved < 30 s, baseline recorded while red,
 // commit before the review finished.
-// Scope: the LAST run of PBI <n> (from its last `gate start` until another PBI's gate starts).
+// Scope: the LAST run of PBI <n> (from its last `gate start` until the same session starts another PBI's gate).
 // Earlier runs of the same PBI are counted as abandoned.
+// Parallel sessions share the log: the run keeps only PBI <n>'s phase events and the events of the sessions that
+// logged them (their `log-event.ts phase <n> …` bash calls). A log without session ids is read as one session.
 import { readFileSync } from 'node:fs';
 import { logFiles } from './_events.ts';
 
-type Event = { ts: string; event: string; data: Record<string, any> };
+type Event = { ts: string; session_id?: string; event: string; data: Record<string, any> };
 
 const MIN_PLAN_REVIEW_S = 30; // a human cannot read a plan faster than this
 const AFTER_PLAN = ['test-first', 'implement', 'review', 'deliver'];
@@ -45,15 +47,28 @@ if (gateStarts.length === 0) {
   process.exit(1);
 }
 const start = gateStarts.at(-1)!;
-const otherGate = events.findIndex(
-  (e, i) =>
-    i > start &&
-    e.event === 'phase' &&
-    e.data.phase === 'gate' &&
-    e.data.state === 'start' &&
-    e.data.pbi !== pbi,
+const PHASE_CALL = /log-event\.ts["']?\s+phase\s+(\S+)\s+(\S+)\s+(start|end)\b/;
+const phaseCall = (e: Event) =>
+  e.event === 'bash' ? PHASE_CALL.exec(String(e.data.command ?? '')) : null;
+const sessions = new Set(
+  events.filter(e => e.session_id && phaseCall(e)?.[1] === pbi).map(e => e.session_id!),
 );
-const run = events.slice(start, otherGate === -1 ? undefined : otherGate);
+const mine = (e: Event) => sessions.size === 0 || isPhase(e) || sessions.has(e.session_id ?? '');
+const otherGate = events.findIndex((e, i) => {
+  if (i <= start) return false;
+  if (sessions.size === 0)
+    return (
+      e.event === 'phase' &&
+      e.data.phase === 'gate' &&
+      e.data.state === 'start' &&
+      e.data.pbi !== pbi
+    );
+  const m = phaseCall(e);
+  return (
+    !!m && sessions.has(e.session_id ?? '') && m[1] !== pbi && m[2] === 'gate' && m[3] === 'start'
+  );
+});
+const run = events.slice(start, otherGate === -1 ? undefined : otherGate).filter(mine);
 
 const violations: string[] = [];
 const phases: Record<string, number> = {};

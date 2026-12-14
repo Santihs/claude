@@ -3,11 +3,14 @@
 // The suite runs where `gh pr create` runs (#67): hook input cwd → `cd <dir>` segments (same resolver as guard-git).
 // Test command: .claude/harness.json (testCommand / worktreeTestCommand). None configured → gate off.
 // TEST_GATE_CMD overrides the command only (used by tests); it still runs in the resolved directory.
+// Skipped for branches in skipGateBranches; a green `tests` event on the same working tree (log-event.ts) that is
+// at most greenRunMaxAgeMinutes old is reused instead of re-running the suite.
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { gitOut, suiteCommand, walkSegments } from './_dirs.ts';
-import { logEvent, parseTestSummary, projectDir, readStdin } from './_events.ts';
+import { loadConfig, matchesBranch } from './_config.ts';
+import { gitOut, mainCheckout, suiteCommand, walkSegments, worktreeTree } from './_dirs.ts';
+import { logEvent, logFiles, parseTestSummary, projectDir, readStdin } from './_events.ts';
 // Must stay well below the hook timeout in settings.json (600 s): if the harness kills the hook, the
 // command runs anyway. A suite that times out here blocks the PR instead.
 const SUITE_TIMEOUT_MS = 540_000;
@@ -69,11 +72,22 @@ readStdin(raw => {
   // git prints `C:/x` on Windows; resolve() gives the OS form used in logs and messages.
   const dir = resolve(gitOut(base, ['rev-parse', '--show-toplevel']) ?? base);
   const branch = gitOut(dir, ['symbolic-ref', '--quiet', '--short', 'HEAD']) ?? '';
+  const cfg = loadConfig(mainCheckout(dir) ?? dir);
+  if (branch && matchesBranch(branch, cfg.skipGateBranches)) {
+    logEvent('gate', { ok: true, dir, branch, skipped: 'skipGateBranches' }, sid);
+    process.exit(0);
+  }
   const configured = suiteCommand(dir);
   if (configured === null)
     block(
-      `the worktree at ${dir} is not on a <type>/<n>-<slug> branch: worktreeTestCommand needs a card number.`,
+      `the worktree at ${dir} is not on a <type>/<n>-<slug> branch: worktreeTestCommand needs a card number. ` +
+        'Branches without a card (e.g. sync/*) can be listed in skipGateBranches in .claude/harness.json.',
     );
+  const reused = recentGreenRun(dir, cfg.greenRunMaxAgeMinutes);
+  if (reused) {
+    logEvent('gate', { ok: true, dir, branch, reused: reused.ts }, sid);
+    process.exit(0);
+  }
   const suite = process.env.TEST_GATE_CMD || configured;
   if (!suite) {
     logEvent('gate', { ok: true, skipped: 'no testCommand in .claude/harness.json' }, sid);
@@ -94,11 +108,52 @@ readStdin(raw => {
 
   if (!passed) {
     const tail = output.trim().split('\n').slice(-30).join('\n');
-    const why = timedOut ? 'the test suite timed out' : 'tests are not green';
-    process.stderr.write(
-      `Blocked by .claude/hooks/test-gate.ts: ${why}, fix it before opening the PR.\n${tail}\n`,
-    );
+    // 127 (sh) / 9009 (cmd.exe): the runner itself is missing here, e.g. `php` on a Windows host whose tests
+    // run in Docker. Still a block (nothing was tested), but say what to configure instead of "tests are red".
+    const missing =
+      !timedOut &&
+      (r.status === 127 ||
+        r.status === 9009 ||
+        /is not recognized as an internal or external command|command not found|: not found/.test(
+          output,
+        ));
+    const why = timedOut
+      ? 'the test suite timed out, fix it before opening the PR'
+      : missing
+        ? `\`${suite}\` was not found on this host, so nothing was tested. Set worktreeTestCommand ` +
+          `(e.g. "sh scripts/test-worktree.sh {n}") or testCommand in .claude/harness.json to a runner that works here`
+        : 'tests are not green, fix it before opening the PR';
+    process.stderr.write(`Blocked by .claude/hooks/test-gate.ts: ${why}.\n${tail}\n`);
     process.exit(2);
   }
   process.exit(0);
 });
+
+/** Newest green `tests` event for exactly this working tree, at most `maxAgeMin` old. */
+function recentGreenRun(dir: string, maxAgeMin: number): { ts: string } | null {
+  if (maxAgeMin <= 0) return null;
+  const tree = worktreeTree(dir);
+  if (!tree) return null;
+  const since = Date.now() - maxAgeMin * 60_000;
+  let found: { ts: string } | null = null;
+  for (const f of logFiles()) {
+    for (const line of readFileSync(f, 'utf8').split('\n')) {
+      if (!line.includes(tree)) continue;
+      try {
+        const e = JSON.parse(line) as { ts: string; event: string; data: Record<string, unknown> };
+        if (
+          e.event === 'tests' &&
+          e.data.tree === tree &&
+          e.data.failed === 0 &&
+          Number(e.data.passed) > 0 &&
+          Date.parse(e.ts) >= since &&
+          (!found || e.ts > found.ts)
+        )
+          found = { ts: e.ts };
+      } catch {
+        // skip broken lines
+      }
+    }
+  }
+  return found;
+}

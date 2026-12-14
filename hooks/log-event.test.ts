@@ -169,3 +169,24 @@ test("an event logged from a worktree lands in the main checkout's log, not the 
   assert.equal(e.data.pbi, '67');
   assert.equal(e.branch, 'infra/67-x', "the branch is still the worktree's");
 });
+
+test('#1 a green test run records the working-tree fingerprint so test-gate can reuse it', async () => {
+  const { repoWithWorktree } = await import('./_fixtures.ts');
+  const { worktreeTree } = await import('./_dirs.ts');
+  const { wt } = repoWithWorktree('log-event-tree-');
+  spawnSync(process.execPath, [HOOK], {
+    input: JSON.stringify({
+      hook_event_name: 'PostToolUse',
+      session_id: 's1',
+      cwd: wt,
+      tool_name: 'Bash',
+      tool_input: { command: 'sh scripts/test-worktree.sh 67' },
+      tool_response: { stdout: '  Tests:    5 passed (9 assertions)' },
+    }),
+    env: { ...process.env, CLAUDE_PROJECT_DIR: wt, CLAUDE_LOG_DIR: logDir },
+    encoding: 'utf8',
+  });
+  const e = last('tests');
+  assert.equal(e.data.passed, 5);
+  assert.equal(e.data.tree, worktreeTree(wt));
+});

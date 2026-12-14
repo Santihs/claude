@@ -3,8 +3,9 @@
 // Static only: a directory that needs a shell to be known (`cd $X`, `cd -`, quoted spaces) is null.
 import { loadConfig } from './_config.ts';
 import { execFileSync } from 'node:child_process';
-import { homedir } from 'node:os';
-import { dirname, resolve } from 'node:path';
+import { copyFileSync, existsSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 
 export const gitOut = (dir: string, args: string[]): string | null => {
   try {
@@ -24,6 +25,11 @@ export const gitOut = (dir: string, args: string[]): string | null => {
 export function staticPath(p: string | undefined): string | null {
   if (!p || p === '-' || /[$`*?{}]/.test(p) || /^~(?!\/|$)/.test(p)) return null;
   if (p === '~' || p.startsWith('~/')) return homedir() + p.slice(1);
+  // Git Bash spells C:\x as /c/x; Node would resolve it to C:\c\x (a dir that does not exist).
+  if (process.platform === 'win32') {
+    const m = /^\/([a-zA-Z])(\/.*)?$/.exec(p);
+    if (m) return `${m[1].toUpperCase()}:${m[2] ?? '/'}`;
+  }
   return p;
 }
 
@@ -90,16 +96,51 @@ export function isWorktree(dir: string): boolean {
 }
 
 /**
+ * Fingerprint of the working tree at `dir` (tracked + untracked, .gitignore respected): `git write-tree` of a
+ * throwaway copy of the index after `git add -A`. Same content → same hash, before or after a commit.
+ */
+export function worktreeTree(dir: string): string | null {
+  const index = gitOut(dir, ['rev-parse', '--path-format=absolute', '--git-path', 'index']);
+  if (index === null) return null;
+  const tmp = join(
+    tmpdir(),
+    `harness-index-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  );
+  try {
+    if (existsSync(index)) copyFileSync(index, tmp); // keeps the stat cache: only changed files are hashed
+    const env = { ...process.env, GIT_INDEX_FILE: tmp };
+    execFileSync('git', ['add', '-A'], { cwd: dir, env, stdio: 'ignore' });
+    return execFileSync('git', ['write-tree'], {
+      cwd: dir,
+      env,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  } finally {
+    rmSync(tmp, { force: true });
+  }
+}
+
+export const WORKTREE_RUNNER = 'scripts/test-worktree.sh';
+
+/**
  * Test command for the code in `dir`, from .claude/harness.json of its main checkout.
  * Main checkout → testCommand. Linked worktree → worktreeTestCommand ({n} = card number from
- * `<type>/<n>-<slug>`), else testCommand. undefined = no test command configured (gate off);
+ * `<type>/<n>-<slug>`), else the repo's scripts/test-worktree.sh (with the card number when there is one),
+ * else testCommand. undefined = no test command configured (gate off);
  * null = worktreeTestCommand needs {n} but the branch has no card number.
  */
 export function suiteCommand(dir: string): string | null | undefined {
   const cfg = loadConfig(mainCheckout(dir) ?? dir);
-  if (!isWorktree(dir) || !cfg.worktreeTestCommand) return cfg.testCommand ?? undefined;
-  if (!cfg.worktreeTestCommand.includes('{n}')) return cfg.worktreeTestCommand;
+  if (!isWorktree(dir)) return cfg.testCommand ?? undefined;
   const branch = gitOut(dir, ['symbolic-ref', '--quiet', '--short', 'HEAD']) ?? '';
   const n = branch.match(/^[a-z]+\/(\d+)-/)?.[1];
+  if (!cfg.worktreeTestCommand) {
+    if (!existsSync(join(dir, WORKTREE_RUNNER))) return cfg.testCommand ?? undefined;
+    return n ? `sh ${WORKTREE_RUNNER} ${n}` : `sh ${WORKTREE_RUNNER}`;
+  }
+  if (!cfg.worktreeTestCommand.includes('{n}')) return cfg.worktreeTestCommand;
   return n ? cfg.worktreeTestCommand.replaceAll('{n}', n) : null;
 }

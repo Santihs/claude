@@ -2,6 +2,12 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-13 — Hooks flexible under parallel card sessions
+
+- **Context:** 3 parallel `/card` sessions in worktrees (Windows host, backend_gastro) hit false blocks: test-gate ran `php artisan test` on the host, blocked `sync/*` branches; guard-git said "cannot resolve" the branch; pbi-audit mixed the sessions' events. Spec: `docs/specs/2026-12-13-parallel-cards.md`.
+- **Decision:** guard-git root cause was Git Bash paths (`cd /c/x` → `C:\c\x`): `staticPath` now maps `/<drive>/…` on Windows, and an unknown branch says why. test-gate uses `scripts/test-worktree.sh` when a worktree has no `worktreeTestCommand`, names the key when the runner is missing on the host, skips `skipGateBranches`, and reuses a green run whose working-tree fingerprint (`git write-tree` of a temp index) matches and is ≤ `greenRunMaxAgeMinutes` old. pbi-audit scopes a run to the sessions that logged its phases. `/card` creates the card before using its number. `sync.ts --project <dir>` flags stale hook copies.
+- **Consequences:** blocks stay for protected branches, force push, merges, red or untested suites. A green run is only reused for byte-identical content; the log is not tamper-proof (same trust as before: the agent can already edit files).
+
 ## 2026-12-08 — install removes files the repo dropped
 
 - **Context:** PR #2 review: `install.ts` never deleted and rewrote the ledger with current files only, so a skill/agent removed from the repo kept loading from `~/.claude` and `sync.ts` could never report `removed-from-repo`.
