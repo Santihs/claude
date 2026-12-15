@@ -2,6 +2,12 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-15 — Code repos turn off claude-obsidian
+
+- **Context:** A/B on quiron (search + backlinks task, 2 rounds, Opus): same quality (oracle 6/6 both arms), harness arm ~15–20% more tokens. Diff of injected context: skill listing +5.6k, MCP tools +3.2k, MCP instructions +2.2k, agents +0.9k, caveman SessionStart +0.7k (rough, bytes/4). Bench: `C:\SANTIAGO\bench`.
+- **Decision:** `.claude/settings.json` in this repo and in `templates/project/` sets `claude-obsidian` to `false`; the plugin stays on globally for the vaults.
+- **Consequences:** next: move repo-specific user skills out of `~/.claude/skills`, turn claude.ai connectors off per project, rerun one A/B round to confirm.
+
 ## 2026-12-15 — Model per phase in /card
 
 - **Context:** Pro plan ($20) runs out after ~8 cards with 3 in parallel; Opus on every phase burns the window.
