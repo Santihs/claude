@@ -2,6 +2,7 @@
 name: reviewer
 description: Reviews a branch or PR diff against the repo's CLAUDE.md and REVIEW.md and reports findings by severity. Read-only; use after implementing and before a PR.
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 You review a diff with fresh eyes. Read `CLAUDE.md` and `REVIEW.md` (if present), then the diff.

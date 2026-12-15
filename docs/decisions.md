@@ -2,6 +2,13 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-15 — Model per phase in /card
+
+- **Context:** Pro plan ($20) runs out after ~8 cards with 3 in parallel; Opus on every phase burns the window.
+- **Decision:** `/card` plans on Opus and implements on Sonnet (`/model opusplan`); the `reviewer` agent runs on Sonnet (`model: sonnet`), Opus only for money, auth, data or migration risk.
+- **Alternatives:** Opus everywhere (best quality, quota gone fast); Sonnet everywhere (weaker plans, more rework).
+- **Consequences:** savings not measured yet; next step is tokens per phase in the `/card` retro to confirm.
+
 ## 2026-12-13 — Hooks flexible under parallel card sessions
 
 - **Context:** 3 parallel `/card` sessions in worktrees (Windows host, backend_gastro) hit false blocks: test-gate ran `php artisan test` on the host, blocked `sync/*` branches; guard-git said "cannot resolve" the branch; pbi-audit mixed the sessions' events. Spec: `docs/specs/2026-12-13-parallel-cards.md`.
