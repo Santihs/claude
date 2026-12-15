@@ -2,6 +2,13 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-15 — Spend logged per session (SessionEnd)
+
+- **Context:** model-per-phase and harness trims need real numbers across repos, not one-off benchmarks.
+- **Decision:** `hooks/token-meter.ts` on SessionEnd logs a `tokens` event (list-price USD from the official pricing page, per-model usage, first-call context) to the repo's `.claude/logs`; `tools/report.ts` shows spend, fixed context and USD per card. Logic shared in `hooks/_tokens.ts`.
+- **Alternatives:** Stop hook (re-reads the transcript every turn); statusline only (no history).
+- **Consequences:** 0 model tokens (prints nothing), ~90 ms per session end. USD is list price: on Pro/Max it reads as relative cost, not a bill. Prices need an update when models change (unknown models are reported as unpriced).
+
 ## 2026-12-15 — Code repos turn off claude-obsidian
 
 - **Context:** A/B on quiron (search + backlinks task, 2 rounds, Opus): same quality (oracle 6/6 both arms), harness arm ~15–20% more tokens. Diff of injected context: skill listing +5.6k, MCP tools +3.2k, MCP instructions +2.2k, agents +0.9k, caveman SessionStart +0.7k (rough, bytes/4). Bench: `C:\SANTIAGO\bench`.

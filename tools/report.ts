@@ -35,7 +35,48 @@ export type Summary = {
   tests: { runs: number; red: number };
   gate: { runs: number; blocked: number };
   cards: Record<string, Record<string, number>>; // card → phase → minutes
+  tokens: {
+    sessions: number;
+    usd: number;
+    firstContext: number; // average context of a session's first call (fixed tax)
+    byModel: Record<string, { calls: number; output: number }>;
+    cards: Record<string, number>; // card → USD of the sessions that logged its phases
+  };
 };
+
+function tokens(evs: Ev[]): Summary['tokens'] {
+  const tok = evs.filter(e => e.event === 'tokens');
+  const bySession: Record<string, number> = {};
+  const byModel: Summary['tokens']['byModel'] = {};
+  let first = 0;
+  for (const e of tok) {
+    bySession[e.session_id] = (bySession[e.session_id] ?? 0) + Number(e.data.usd ?? 0);
+    first += Number(e.data.firstContext ?? 0);
+    const models = (e.data.byModel ?? {}) as Record<string, { calls?: number; output?: number }>;
+    for (const [m, u] of Object.entries(models)) {
+      const t = (byModel[m] ??= { calls: 0, output: 0 });
+      t.calls += Number(u.calls ?? 0);
+      t.output += Number(u.output ?? 0);
+    }
+  }
+  const sessionsOf: Record<string, Set<string>> = {};
+  for (const e of evs.filter(x => x.event === 'phase' && x.session_id)) {
+    const card = String(e.data.card ?? e.data.pbi ?? e.data.n);
+    (sessionsOf[card] ??= new Set()).add(e.session_id);
+  }
+  const cards: Record<string, number> = {};
+  for (const [card, sids] of Object.entries(sessionsOf)) {
+    const v = [...sids].reduce((a, sid) => a + (bySession[sid] ?? 0), 0);
+    if (v > 0) cards[card] = v;
+  }
+  return {
+    sessions: tok.length,
+    usd: Object.values(bySession).reduce((a, b) => a + b, 0),
+    firstContext: tok.length ? Math.round(first / tok.length) : 0,
+    byModel,
+    cards,
+  };
+}
 
 export function summarize(evs: Ev[]): Summary {
   const prompts = evs.filter(e => e.event === 'prompt');
@@ -66,6 +107,7 @@ export function summarize(evs: Ev[]): Summary {
     tests: { runs: tests.length, red: tests.filter(e => (e.data.failed ?? 0) > 0).length },
     gate: { runs: gate.length, blocked: gate.filter(e => e.data.ok === false).length },
     cards,
+    tokens: tokens(evs),
   };
 }
 
@@ -104,6 +146,25 @@ export function render(s: Summary, days: number): string {
     '| Card | Total | Phases |',
     '|---|---|---|',
     cards || '| — | 0 | |',
+    '',
+    '## Spend (SessionEnd hook, list prices; Pro/Max plans pay by quota, so read it as relative cost)',
+    '| Metric | Value |',
+    '|---|---|',
+    `| Spend (list-price USD) | ${s.tokens.usd.toFixed(2)} |`,
+    `| Sessions measured | ${s.tokens.sessions} |`,
+    `| Avg first-call context (fixed tax) | ${s.tokens.firstContext} |`,
+    '',
+    '| Model | Calls | Output tokens |',
+    '|---|---|---|',
+    Object.entries(s.tokens.byModel)
+      .map(([m, u]) => `| ${m} | ${u.calls} | ${u.output} |`)
+      .join('\n') || '| — | 0 | 0 |',
+    '',
+    '| Card | USD |',
+    '|---|---|',
+    Object.entries(s.tokens.cards)
+      .map(([c, v]) => `| ${c} | ${v.toFixed(2)} |`)
+      .join('\n') || '| — | 0 |',
     '',
     'Watch: corrections rate (instructions unclear?), gate blocks (tests run too late?), long phases.',
   ].join('\n');

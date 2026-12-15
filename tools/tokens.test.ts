@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadCalls, loadPhases, summarize } from './tokens.ts';
+import { bySession, loadCalls, loadPhases, summarize } from './tokens.ts';
 
 const call = (id: string, ts: string, model: string, input: number, output: number, read = 0) =>
   JSON.stringify({
@@ -36,6 +36,7 @@ function fixture(): string {
         message: { id: 'x' },
       }),
       call('m2', '2026-12-01T10:20:00Z', 'sonnet', 3, 50),
+      call('syn', '2026-12-01T10:21:00Z', '<synthetic>', 0, 0),
     ].join('\n'),
   );
   writeFileSync(
@@ -54,6 +55,7 @@ test('dedupes by message id and sums per model across nested files', () => {
     calls: 1,
     input: 5,
     cacheWrite: 10,
+    cacheWrite1h: 0,
     cacheRead: 1000,
     output: 100,
   });
@@ -61,9 +63,11 @@ test('dedupes by message id and sums per model across nested files', () => {
     calls: 2,
     input: 4,
     cacheWrite: 20,
+    cacheWrite1h: 0,
     cacheRead: 0,
     output: 70,
   });
+  expect(s.byModel['<synthetic>']).toBeUndefined();
   expect(s.byPhase).toEqual({});
 });
 
@@ -88,4 +92,31 @@ test('assigns calls to phase windows by timestamp, open window runs to the end',
 test('missing path exits 1', () => {
   const r = Bun.spawnSync(['bun', join(import.meta.dir, 'tokens.ts'), join(tmpdir(), 'nope-xyz')]);
   expect(r.exitCode).toBe(1);
+});
+
+test('by session: one row per transcript, subagents folded in, most expensive first', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tokens-bys-'));
+  const proj = join(root, 'C--repo');
+  mkdirSync(join(proj, 'cheap', 'subagents'), { recursive: true });
+  writeFileSync(
+    join(proj, 'cheap.jsonl'),
+    call('c1', '2026-12-01T09:00:00Z', 'claude-haiku-5-5', 1, 10),
+  );
+  writeFileSync(
+    join(proj, 'cheap', 'subagents', 'a.jsonl'),
+    call('c2', '2026-12-01T09:01:00Z', 'claude-haiku-5-5', 1, 10),
+  );
+  writeFileSync(
+    join(proj, 'dear.jsonl'),
+    call('d1', '2026-12-02T09:00:00Z', 'claude-opus-5-5', 1, 1000),
+  );
+  const rows = bySession([root]);
+  expect(rows.map(r => r.session)).toEqual(['dear', 'cheap']);
+  expect(rows[1]).toMatchObject({
+    project: 'C--repo',
+    calls: 2,
+    models: ['haiku-5-5'],
+    start: '2026-12-01 09:00',
+  });
+  expect(rows[0].usd).toBeGreaterThan(rows[1].usd);
 });

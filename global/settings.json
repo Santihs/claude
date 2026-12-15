@@ -27,6 +27,17 @@
           }
         ]
       }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"{{CLAUDE_DIR}}/harness/hooks/token-meter.ts\"",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   },
   "statusLine": {

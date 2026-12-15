@@ -1,7 +1,14 @@
 // Shared event writer for the metrics log: one file per UTC day, .claude/logs/events-YYYY-MM-DD.jsonl
 // (gitignored; ISO date so sorting by name = sorting by date).
 // One JSON object per line: { ts, session_id, branch, event, data }. Never throws.
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -61,6 +68,9 @@ export function logEvent(event: string, data: Record<string, unknown>, sessionId
   try {
     const dir = logDir();
     mkdirSync(dir, { recursive: true });
+    // Keep the metrics out of git in every repo, whatever its own .gitignore says.
+    const ignore = join(dir, '.gitignore');
+    if (!existsSync(ignore)) writeFileSync(ignore, '*\n');
     const ts = new Date().toISOString();
     const line = {
       ts,

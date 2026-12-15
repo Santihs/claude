@@ -1,112 +1,67 @@
-// Token meter: sums Claude Code transcript usage per model and, with --events, per /card phase.
-// Usage: bun tools/tokens.ts <transcript.jsonl|dir…> [--events <events.jsonl>] [--json]
-// Spec: docs/specs/2026-12-15-tokens.md
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+// Token meter CLI: usage and list-price USD per model and, with --events, per /card phase.
+// Usage: bun tools/tokens.ts <transcript.jsonl|dir…> [--events <events.jsonl>] [--by-session] [--json]
+// Spec: docs/specs/2026-12-15-tokens.md · logic in hooks/_tokens.ts (shared with the SessionEnd hook).
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { loadCalls, loadPhases, summarize, totalUsd, usd, type Usage } from '../hooks/_tokens.ts';
 
-export type Usage = {
+export { loadCalls, loadPhases, summarize } from '../hooks/_tokens.ts';
+
+export type SessionRow = {
+  project: string;
+  session: string;
+  start: string;
   calls: number;
-  input: number;
-  cacheWrite: number;
-  cacheRead: number;
-  output: number;
+  usd: number;
+  models: string[];
 };
-export type Call = { id: string; ts: number; model: string; usage: Usage };
-export type Window = { phase: string; start: number; end: number };
-export type Summary = { byModel: Record<string, Usage>; byPhase: Record<string, Usage> };
 
-function jsonlFiles(path: string): string[] {
-  if (!statSync(path).isDirectory()) return [path];
-  return readdirSync(path).flatMap(name => {
-    const p = join(path, name);
-    if (statSync(p).isDirectory()) return jsonlFiles(p);
-    return name.endsWith('.jsonl') ? [p] : [];
+/** Session transcripts under the paths: <project>/<sid>.jsonl (its <sid>/subagents are folded in by loadCalls). */
+function sessionFiles(path: string): string[] {
+  if (!statSync(path).isDirectory()) return path.endsWith('.jsonl') ? [path] : [];
+  return readdirSync(path).flatMap(n => {
+    const p = join(path, n);
+    if (statSync(p).isDirectory()) return n === 'subagents' ? [] : sessionFiles(p);
+    return n.endsWith('.jsonl') && basename(dirname(p)) !== 'subagents' ? [p] : [];
   });
 }
 
-function lines(file: string): unknown[] {
-  return readFileSync(file, 'utf8')
-    .split('\n')
-    .flatMap(l => {
-      try {
-        return l.trim() ? [JSON.parse(l) as unknown] : [];
-      } catch {
-        return [];
-      }
-    });
+/** One row per session, most expensive first. Subagent transcripts count toward their session. */
+export function bySession(paths: string[]): SessionRow[] {
+  return paths
+    .flatMap(sessionFiles)
+    .map(f => {
+      const sid = basename(f, '.jsonl');
+      const sub = join(dirname(f), sid, 'subagents');
+      const calls = loadCalls(existsSync(sub) ? [f, sub] : [f]);
+      const s = summarize(calls, []);
+      return {
+        project: basename(dirname(f)),
+        session: sid,
+        start: calls[0] ? new Date(calls[0].ts).toISOString().slice(0, 16).replace('T', ' ') : '',
+        calls: calls.length,
+        usd: totalUsd(s.byModel).usd,
+        models: Object.keys(s.byModel).map(m => m.replace(/^claude-/, '')),
+      };
+    })
+    .filter(r => r.calls > 0)
+    .sort((a, b) => b.usd - a.usd);
 }
 
-const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
+const COLS = ['calls', 'input', 'cacheW', 'cacheR', 'output', 'usd'];
 
-export function loadCalls(paths: string[]): Call[] {
-  const seen = new Map<string, Call>();
-  for (const file of paths.flatMap(jsonlFiles)) {
-    for (const raw of lines(file)) {
-      const e = raw as { type?: string; timestamp?: string; message?: Record<string, unknown> };
-      const u = e.message?.usage as Record<string, unknown> | undefined;
-      const id = e.message?.id;
-      if (e.type !== 'assistant' || !u || typeof id !== 'string' || seen.has(id)) continue;
-      seen.set(id, {
-        id,
-        ts: Date.parse(e.timestamp ?? '') || 0,
-        model: String(e.message?.model ?? 'unknown'),
-        usage: {
-          calls: 1,
-          input: num(u.input_tokens),
-          cacheWrite: num(u.cache_creation_input_tokens),
-          cacheRead: num(u.cache_read_input_tokens),
-          output: num(u.output_tokens),
-        },
-      });
-    }
-  }
-  return [...seen.values()];
-}
-
-export function loadPhases(eventsFile: string): Window[] {
-  const out: Window[] = [];
-  const open = new Map<string, number>();
-  for (const raw of lines(eventsFile)) {
-    const e = raw as { ts?: string; event?: string; data?: { phase?: string; state?: string } };
-    const phase = e.data?.phase;
-    const ts = Date.parse(e.ts ?? '');
-    if (e.event !== 'phase' || !phase || Number.isNaN(ts)) continue;
-    if (e.data?.state === 'start') open.set(phase, ts);
-    else if (e.data?.state === 'end' && open.has(phase)) {
-      out.push({ phase, start: open.get(phase) ?? ts, end: ts });
-      open.delete(phase);
-    }
-  }
-  for (const [phase, start] of open) out.push({ phase, start, end: Number.POSITIVE_INFINITY });
-  return out;
-}
-
-function add(into: Record<string, Usage>, key: string, u: Usage): void {
-  const t = (into[key] ??= { calls: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });
-  t.calls += u.calls;
-  t.input += u.input;
-  t.cacheWrite += u.cacheWrite;
-  t.cacheRead += u.cacheRead;
-  t.output += u.output;
-}
-
-export function summarize(calls: Call[], windows: Window[]): Summary {
-  const s: Summary = { byModel: {}, byPhase: {} };
-  for (const c of calls) {
-    add(s.byModel, c.model, c.usage);
-    if (windows.length === 0) continue;
-    const w = windows.find(x => c.ts >= x.start && c.ts <= x.end);
-    add(s.byPhase, w?.phase ?? 'other', c.usage);
-  }
-  return s;
-}
-
-function table(title: string, rows: Record<string, Usage>): string {
-  const head = `${title.padEnd(22)}${['calls', 'input', 'cacheW', 'cacheR', 'output'].map(h => h.padStart(11)).join('')}`;
-  const body = Object.entries(rows).map(
-    ([k, u]) =>
-      `${k.padEnd(22)}${[u.calls, u.input, u.cacheWrite, u.cacheRead, u.output].map(n => String(n).padStart(11)).join('')}`,
-  );
+function table(
+  title: string,
+  rows: Record<string, Usage>,
+  price: (k: string, u: Usage) => number | null,
+): string {
+  const head = `${title.padEnd(22)}${COLS.map(h => h.padStart(11)).join('')}`;
+  const body = Object.entries(rows).map(([k, u]) => {
+    const v = price(k, u);
+    const cells = [u.calls, u.input, u.cacheWrite, u.cacheRead, u.output].map(String);
+    cells.push(v === null ? '?' : v.toFixed(2));
+    return `${k.padEnd(22)}${cells.map(c => c.padStart(11)).join('')}`;
+  });
   return [head, ...body].join('\n');
 }
 
@@ -121,14 +76,32 @@ if (import.meta.main) {
     console.error(
       missing.length
         ? `not found: ${missing.join(', ')}`
-        : 'usage: tokens.ts <path…> [--events f] [--json]',
+        : 'usage: tokens.ts <path…> [--events f] [--by-session] [--json]',
     );
     process.exit(1);
   }
+  if (args.includes('--by-session')) {
+    const rows = bySession(paths);
+    if (json) console.log(JSON.stringify(rows, null, 2));
+    else {
+      console.log(
+        `${'start (UTC)'.padEnd(18)}${'usd'.padStart(9)}${'calls'.padStart(7)}  project · session · models`,
+      );
+      for (const r of rows)
+        console.log(
+          `${r.start.padEnd(18)}${r.usd.toFixed(2).padStart(9)}${String(r.calls).padStart(7)}  ${r.project} · ${r.session.slice(0, 8)} · ${r.models.join(', ')}`,
+        );
+    }
+    process.exit(0);
+  }
   const s = summarize(loadCalls(paths), events ? loadPhases(events) : []);
-  if (json) console.log(JSON.stringify(s, null, 2));
+  const total = totalUsd(s.byModel);
+  if (json) console.log(JSON.stringify({ ...s, ...total }, null, 2));
   else {
-    console.log(table('model', s.byModel));
-    if (Object.keys(s.byPhase).length) console.log(`\n${table('phase', s.byPhase)}`);
+    console.log(table('model', s.byModel, usd));
+    // Phases mix models, so their USD is not priced per row.
+    if (Object.keys(s.byPhase).length) console.log(`\n${table('phase', s.byPhase, () => null)}`);
+    const extra = total.unpriced.length ? ` (no price: ${total.unpriced.join(', ')})` : '';
+    console.log(`\ntotal list-price USD: ${total.usd.toFixed(2)}${extra}`);
   }
 }

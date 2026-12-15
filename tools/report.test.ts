@@ -32,3 +32,33 @@ test('summarizes prompts, corrections, tools, tests, gate and phase minutes', ()
   expect(s.cards['7'].plan).toBe(10);
   expect(render(s, 7)).toContain('| Corrections (user said no/wrong/again) | 1 (50%) |');
 });
+
+test('tokens: total and per-model USD, fixed context, cost per card via its sessions', () => {
+  const tok = (sid: string, usd: number, model: string, first: number) =>
+    ev(
+      '2026-12-01T11:00:00Z',
+      'tokens',
+      { usd, firstContext: first, byModel: { [model]: { calls: 2, output: 10 } } },
+      sid,
+    );
+  const d = mkdtempSync(join(tmpdir(), 'report-tok-'));
+  writeFileSync(
+    join(d, 'events-2026-12-01.jsonl'),
+    [
+      ev('2026-12-01T10:02:00Z', 'phase', { card: 7, phase: 'plan', state: 'start' }, 'a'),
+      ev('2026-12-01T10:03:00Z', 'phase', { card: 7, phase: 'implement', state: 'start' }, 'b'),
+      tok('a', 1.5, 'claude-opus-5-5', 40000),
+      tok('b', 0.5, 'claude-sonnet-5-5', 30000),
+      tok('c', 2, 'claude-opus-5-5', 50000),
+    ].join('\n'),
+  );
+  const s = summarize(load(d, 0));
+  expect(s.tokens.usd).toBeCloseTo(4, 6);
+  expect(s.tokens.sessions).toBe(3);
+  expect(s.tokens.byModel['claude-opus-5-5']).toEqual({ calls: 4, output: 20 });
+  expect(s.tokens.firstContext).toBe(40000);
+  expect(s.tokens.cards['7']).toBeCloseTo(2, 6);
+  const out = render(s, 7);
+  expect(out).toContain('| Spend (list-price USD) | 4.00 |');
+  expect(out).toContain('| 7 | 2.00 |');
+});
