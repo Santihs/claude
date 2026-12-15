@@ -5,9 +5,11 @@
 // TEST_GATE_CMD overrides the command only (used by tests); it still runs in the resolved directory.
 // Skipped for branches in skipGateBranches; a green `tests` event on the same working tree (log-event.ts) that is
 // at most greenRunMaxAgeMinutes old is reused instead of re-running the suite.
+// A repo whose .claude/settings.json registers its own test-gate.ts is gated by that copy only.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadConfig, matchesBranch } from './_config.ts';
 import { gitOut, mainCheckout, suiteCommand, walkSegments, worktreeTree } from './_dirs.ts';
 import { logEvent, logFiles, parseTestSummary, projectDir, readStdin } from './_events.ts';
@@ -72,6 +74,12 @@ readStdin(raw => {
   // git prints `C:/x` on Windows; resolve() gives the OS form used in logs and messages.
   const dir = resolve(gitOut(base, ['rev-parse', '--show-toplevel']) ?? base);
   const branch = gitOut(dir, ['symbolic-ref', '--quiet', '--short', 'HEAD']) ?? '';
+  // A repo that registers its own test-gate copy is gated by it. Hooks run in parallel, so a second suite on
+  // the same tree would race it (one container name per card in scripts/test-worktree.sh) and block green PRs.
+  if (repoHasOwnGate(dir)) {
+    logEvent('gate', { ok: true, dir, branch, skipped: 'repo test-gate' }, sid);
+    process.exit(0);
+  }
   const cfg = loadConfig(mainCheckout(dir) ?? dir);
   if (branch && matchesBranch(branch, cfg.skipGateBranches)) {
     logEvent('gate', { ok: true, dir, branch, skipped: 'skipGateBranches' }, sid);
@@ -128,6 +136,19 @@ readStdin(raw => {
   }
   process.exit(0);
 });
+
+/** True when this hook runs from outside `dir` and `dir`'s .claude/settings.json registers a test-gate hook. */
+function repoHasOwnGate(dir: string): boolean {
+  const self = resolve(fileURLToPath(import.meta.url)).toLowerCase();
+  if (self.startsWith(resolve(dir).toLowerCase() + sep)) return false; // this IS the repo's copy
+  const file = join(dir, '.claude', 'settings.json');
+  if (!existsSync(file)) return false;
+  try {
+    return /(^|[\s"'\\/])\.claude[\\/]hooks[\\/]test-gate\.ts\b/.test(readFileSync(file, 'utf8'));
+  } catch {
+    return false;
+  }
+}
 
 /** Newest green `tests` event for exactly this working tree, at most `maxAgeMin` old. */
 function recentGreenRun(dir: string, maxAgeMin: number): { ts: string } | null {

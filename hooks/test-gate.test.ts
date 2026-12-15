@@ -320,3 +320,52 @@ const HARNESS_CFG = {
   testCommand: 'echo main-suite',
   worktreeTestCommand: 'sh scripts/test-worktree.sh {n}',
 };
+
+test('#3 a repo that registers its own test-gate hook is gated once: the global copy steps aside', () => {
+  // Both hooks run in parallel on the same `gh pr create`; two suites on one worktree race (same container
+  // name in scripts/test-worktree.sh) and the loser blocks a green PR.
+  const { wt } = repoWithWorktree('test-gate-dup-');
+  mkdirSync(join(wt, '.claude'), { recursive: true });
+  writeFileSync(
+    join(wt, '.claude', 'settings.json'),
+    JSON.stringify({
+      hooks: {
+        PreToolUse: [
+          {
+            matcher: 'Bash',
+            hooks: [
+              { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/test-gate.ts' },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  const r = gate('gh pr create', wt, RED);
+  assert.equal(r.result, 'allow', 'the repo hook gates this PR, not the global one');
+  assert.equal(r.ranIn, null, 'the global copy never ran the suite');
+});
+
+test('#3 a test-gate copy that lives inside the repo still gates (only the outside copy steps aside)', () => {
+  const { wt } = repoWithWorktree('test-gate-own-');
+  mkdirSync(join(wt, '.claude', 'hooks'), { recursive: true });
+  writeFileSync(
+    join(wt, '.claude', 'settings.json'),
+    JSON.stringify({
+      hooks: { PreToolUse: [{ hooks: [{ command: 'node .claude/hooks/test-gate.ts' }] }] },
+    }),
+  );
+  for (const f of ['test-gate.ts', '_config.ts', '_dirs.ts', '_events.ts', 'secret-keys.json'])
+    writeFileSync(join(wt, '.claude', 'hooks', f), readFileSync(join(dirname(HOOK), f)));
+  const r = spawnSync(process.execPath, [join(wt, '.claude', 'hooks', 'test-gate.ts')], {
+    input: JSON.stringify({ session_id: 's1', cwd: wt, tool_input: { command: 'gh pr create' } }),
+    env: {
+      ...process.env,
+      CLAUDE_PROJECT_DIR: wt,
+      TEST_GATE_CMD: RED,
+      CLAUDE_LOG_DIR: join(dir, 'logs'),
+    },
+    encoding: 'utf8',
+  });
+  assert.equal(r.status, 2, 'the in-repo hook blocks a red suite');
+});
