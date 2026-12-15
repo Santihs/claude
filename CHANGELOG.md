@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.4.0](https://github.com/Santihs/claude/compare/v0.3.1...v0.4.0) (2026-12-15)
+
+### 🚀 Features
+
+* model per phase in /card — plan on Opus, implement on Sonnet via opusplan; reviewer agent runs on Sonnet, Opus only for money/auth/data/migration risk ([43fac95](https://github.com/Santihs/claude/commit/43fac9521c75d8ebd14441e51fd15184dda32e8a))
+* spend per session — SessionEnd hook token-meter logs list-price USD, per-model usage and first-call context to .claude/logs (auto .gitignore so metrics never reach git); report shows spend, fixed context and USD per card; tokens CLI prices per model, lists sessions with --by-session and skips synthetic messages; logic shared in hooks/_tokens.ts ([17359ba](https://github.com/Santihs/claude/commit/17359ba663d95b28e7a93f6855ce52940bdffd62))
+* token meter and code profile — tools/tokens.ts sums transcript usage per model and per /card phase (dedupes by message id, includes subagents); code repos turn off claude-obsidian (repo + project template); A/B on quiron: harness ~15-20% more tokens from fixed context, opusplan keeps quality with ~1/3 of the Opus tokens ([573adc6](https://github.com/Santihs/claude/commit/573adc66edd4038d025ef735e9ae4d1147031be2))
+
+### 🐛 Bug Fixes
+
+* global test-gate steps aside when the repo has its own — backend_gastro registers .claude/hooks/test-gate.ts, both gates ran scripts/test-worktree.sh <n> in parallel with the same container name and one reported red ([#109](https://github.com/Santihs/claude/issues/109), [#115](https://github.com/Santihs/claude/issues/115)); the in-repo copy still gates ([d1d8e2e](https://github.com/Santihs/claude/commit/d1d8e2e9f4c050844b2b2bede822a91c9c460bbc))
+* hooks flexible under parallel card sessions — guard-git maps Git Bash /c/ paths and says why a branch is unknown; test-gate uses scripts/test-worktree.sh, names the missing key, skipGateBranches, reuses a recent green run of the same tree; pbi-audit scopes runs by session; /card creates the card before taking its number; sync --project flags stale hook copies ([3170735](https://github.com/Santihs/claude/commit/3170735ef70179b7c9c379bdfbf3f0f85e11f6b3))
+* install removes files dropped from the repo — unedited ones backed up and deleted, edited ones kept and still reported by sync; addresses PR [#2](https://github.com/Santihs/claude/issues/2) review ([78872ed](https://github.com/Santihs/claude/commit/78872ed2831298b01ed752d7f7eb1cd4862d338f))
+
+### ♻️ Refactor
+
+* card skill — Definition of Done instead of steps 3-6; keeps gate, plan stop (with its reason), phase logging, retro; --autonomous states budget and reports Blockers in the PR ([9cf7e98](https://github.com/Santihs/claude/commit/9cf7e986fe5294877e45a8f00a95bb3be0939a03))
+* global rules — outcomes over how-to-think, drop forced delegation table; delegate when work needs its own context or runs in parallel, depth via /effort ([ee0f952](https://github.com/Santihs/claude/commit/ee0f952ddcdd05e0101bf44d5f2cc1206bfc5eed))
+
+### 🔧 Chores
+
+* remove implementer agent — duplicated /card; README and plugin.json updated ([60bd402](https://github.com/Santihs/claude/commit/60bd4029be9e3a2c16724ad1e9526a58bdbddd56))
+
+### 📚 Docs
+
+* decision — unhobble harness for Opus 5.x, eval results before/after ([882ccce](https://github.com/Santihs/claude/commit/882ccce7617aee4000129bb380ad0f6c621ed670))
+
 ## [0.3.1](https://github.com/Santihs/claude/compare/v0.3.0...v0.3.1) (2026-12-08)
 
 ### ⚙️ Infrastructure
