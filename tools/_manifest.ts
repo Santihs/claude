@@ -14,6 +14,7 @@ export const SETTINGS_KEYS = [
   'permissions',
   'enabledPlugins',
   'extraKnownMarketplaces',
+  'outputStyle',
 ];
 
 export type Entry = { src: string; dst: string }; // src relative to repo, dst relative to claude dir

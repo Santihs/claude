@@ -2,6 +2,12 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-15 — Concise output style everywhere
+
+- **Context:** terse answers already preferred (caveman, "lead with the result"); the style was set per folder only.
+- **Decision:** `outputStyle: "Concise"` is a harness-owned settings key, installed globally. Code profile (claude-obsidian off) lives in each repo's `.claude/settings.json` (worktrees inherit it) plus `parttime/.claude` for coordinator sessions.
+- **Consequences:** a repo or local setting can still override the style.
+
 ## 2026-12-15 — Spend logged per session (SessionEnd)
 
 - **Context:** model-per-phase and harness trims need real numbers across repos, not one-off benchmarks.

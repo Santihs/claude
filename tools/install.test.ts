@@ -27,6 +27,7 @@ test('settings: harness keys merged, user keys kept, {{CLAUDE_DIR}} expanded, or
   const actions = install(REPO, dir, { now: new Date('2026-01-01T00:00:00Z') });
   const s = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8'));
   expect(s.model).toBe('opus');
+  expect(s.outputStyle).toBe('Concise');
   expect(s.enabledPlugins['mine@x']).toBe(true);
   expect(JSON.stringify(s.hooks)).not.toContain('{{CLAUDE_DIR}}');
   expect(actions.find(a => a.path === 'settings.json')?.backup).toContain('harness-2026-01-01');
