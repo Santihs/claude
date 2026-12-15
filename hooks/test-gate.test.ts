@@ -320,3 +320,60 @@ const HARNESS_CFG = {
   testCommand: 'echo main-suite',
   worktreeTestCommand: 'sh scripts/test-worktree.sh {n}',
 };
+
+// ---- the repo has its own test-gate (backend_gastro): only one gate runs ----
+
+const registerRepoGate = (root: string) => {
+  mkdirSync(join(root, '.claude'), { recursive: true });
+  writeFileSync(
+    join(root, '.claude', 'settings.json'),
+    JSON.stringify({
+      hooks: {
+        PreToolUse: [
+          {
+            matcher: 'Bash',
+            hooks: [
+              { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/test-gate.ts' },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+};
+
+test('a repo that registers its own test-gate: the global copy steps aside (no parallel suites)', () => {
+  const { wt } = repoWithWorktree('test-gate-own-');
+  registerRepoGate(wt);
+  const r = gate('gh pr create', wt, RED);
+  assert.equal(r.result, 'allow', r.stderr);
+  const lines = readFileSync(
+    join(dir, 'logs', `events-${new Date().toISOString().slice(0, 10)}.jsonl`),
+    'utf8',
+  )
+    .trim()
+    .split('\n')
+    .map(l => JSON.parse(l));
+  assert.equal(lines.filter(l => l.event === 'gate').at(-1).data.skipped, 'repo test-gate');
+});
+
+test('the in-repo copy of the gate still gates (a repo that copies this code keeps a gate)', () => {
+  const { wt } = repoWithWorktree('test-gate-copy-');
+  registerRepoGate(wt);
+  const hooksDir = join(wt, '.claude', 'hooks');
+  mkdirSync(hooksDir, { recursive: true });
+  for (const f of ['test-gate.ts', '_config.ts', '_dirs.ts', '_events.ts', 'secret-keys.json'])
+    writeFileSync(join(hooksDir, f), readFileSync(join(dirname(HOOK), f)));
+  const r = spawnSync(process.execPath, [join(hooksDir, 'test-gate.ts')], {
+    input: JSON.stringify({ cwd: wt, tool_input: { command: 'gh pr create' } }),
+    env: {
+      ...process.env,
+      CLAUDE_PROJECT_DIR: wt,
+      TEST_GATE_CMD: RED,
+      CLAUDE_LOG_DIR: join(dir, 'logs'),
+    },
+    encoding: 'utf8',
+  });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /1 failed/);
+});

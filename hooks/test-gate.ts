@@ -2,18 +2,21 @@
 // On `gh pr create` it runs the suite; any failure blocks the command (exit 2, stderr shown to Claude).
 // The suite runs where `gh pr create` runs (#67): hook input cwd → `cd <dir>` segments (same resolver as guard-git).
 // Test command: .claude/harness.json (testCommand / worktreeTestCommand). None configured → gate off.
+// Steps aside when the repo's .claude/settings.json registers its own .claude/hooks/test-gate.ts (unless this IS it).
 // TEST_GATE_CMD overrides the command only (used by tests); it still runs in the resolved directory.
 // Skipped for branches in skipGateBranches; a green `tests` event on the same working tree (log-event.ts) that is
 // at most greenRunMaxAgeMinutes old is reused instead of re-running the suite.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, relative, resolve, isAbsolute } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadConfig, matchesBranch } from './_config.ts';
 import { gitOut, mainCheckout, suiteCommand, walkSegments, worktreeTree } from './_dirs.ts';
 import { logEvent, logFiles, parseTestSummary, projectDir, readStdin } from './_events.ts';
 // Must stay well below the hook timeout in settings.json (600 s): if the harness kills the hook, the
 // command runs anyway. A suite that times out here blocks the PR instead.
 const SUITE_TIMEOUT_MS = 540_000;
+const HOOK_FILE = fileURLToPath(import.meta.url);
 
 // `gh pr create` after optional `VAR=x …` assignments and `env [options] [VAR=x …]` (env -C <dir> included)
 const isPrCreate = (command: string): boolean =>
@@ -72,7 +75,14 @@ readStdin(raw => {
   // git prints `C:/x` on Windows; resolve() gives the OS form used in logs and messages.
   const dir = resolve(gitOut(base, ['rev-parse', '--show-toplevel']) ?? base);
   const branch = gitOut(dir, ['symbolic-ref', '--quiet', '--short', 'HEAD']) ?? '';
-  const cfg = loadConfig(mainCheckout(dir) ?? dir);
+  const root = mainCheckout(dir) ?? dir;
+  // The repo registers its own copy of this gate (e.g. backend_gastro): two gates would run the same suite in
+  // parallel and collide (same container name). The global copy steps aside; the in-repo copy always gates.
+  if (repoHasOwnGate([dir, root]) && !isInside(HOOK_FILE, [dir, root])) {
+    logEvent('gate', { ok: true, dir, branch, skipped: 'repo test-gate' }, sid);
+    process.exit(0);
+  }
+  const cfg = loadConfig(root);
   if (branch && matchesBranch(branch, cfg.skipGateBranches)) {
     logEvent('gate', { ok: true, dir, branch, skipped: 'skipGateBranches' }, sid);
     process.exit(0);
@@ -128,6 +138,32 @@ readStdin(raw => {
   }
   process.exit(0);
 });
+
+function isInside(file: string, dirs: string[]): boolean {
+  return dirs.some(d => {
+    const rel = relative(resolve(d), resolve(file));
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+  });
+}
+
+/** True when .claude/settings.json of any of `dirs` registers a hook that runs .claude/hooks/test-gate.ts. */
+function repoHasOwnGate(dirs: string[]): boolean {
+  return dirs.some(d => {
+    const f = join(d, '.claude', 'settings.json');
+    if (!existsSync(f)) return false;
+    try {
+      const s = JSON.parse(readFileSync(f, 'utf8')) as {
+        hooks?: Record<string, { hooks?: { command?: string }[] }[]>;
+      };
+      return Object.values(s.hooks ?? {})
+        .flat()
+        .flatMap(m => m.hooks ?? [])
+        .some(h => /\.claude[\\/]hooks[\\/]test-gate\.ts\b/.test(h.command ?? ''));
+    } catch {
+      return false; // unreadable settings: keep the global gate
+    }
+  });
+}
 
 /** Newest green `tests` event for exactly this working tree, at most `maxAgeMin` old. */
 function recentGreenRun(dir: string, maxAgeMin: number): { ts: string } | null {
