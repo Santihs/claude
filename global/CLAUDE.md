@@ -31,6 +31,7 @@ Project CLAUDE.md wins on conflict; the stricter rule wins on safety.
 ## Context
 
 - Keep CLAUDE.md, skills and agents short (checked by `tools/context-budget.ts`). Put detail in linked docs.
+- Never pull a whole board, list or repo through an MCP tool to find one item: fetch by id/URL, or narrow first (one list, one query). Large dumps go to a file and a script slims them.
 - Near the usage limit: write `.claude/RESUME.md` (goal, done, next step, open questions) before stopping.
 
 ## Communication

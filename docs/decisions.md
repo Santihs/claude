@@ -2,6 +2,12 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-15 — Fetch one card, never the whole board
+
+- **Context:** `trelloReadCard list_by_board` on GAMA (118 cards) returned 261k chars (~65k tokens), half of it DONE/REMOVED; `card-gate` ran it on every `/pbi`, and coordination re-read it, paying it again as cache reads on each later call.
+- **Decision:** global rule: fetch by id/URL or narrow first; large dumps go to a file and a script slims them. `/card` fetches only its card. Coordination passes the card URL to `/pbi`.
+- **Consequences:** ~65k → ~3k tokens per board read; repo skills (parttime `card-gate`, `/pbi`, `status-report`) are updated in their repos.
+
 ## 2026-12-15 — Concise output style everywhere
 
 - **Context:** terse answers already preferred (caveman, "lead with the result"); the style was set per folder only.

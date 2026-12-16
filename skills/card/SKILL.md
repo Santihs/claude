@@ -14,6 +14,7 @@ Log each phase start and end, because `pbi-audit` uses these events to check the
 
 ## Gate (Definition of Ready)
 
+Fetch only this card, by its URL or id (`/card <n> <url>` when given); never list a whole board to find it.
 The card has a clear goal, acceptance criteria, size ≤ medium, and is not blocked. If anything is missing, stop and list it, with your recommended answer for each gap.
 No card yet? Create it first and take `<n>` from the returned URL or short id; never pick "the next number" yourself, because parallel sessions pick the same one.
 Update the local default branch (`git fetch`, `pull --ff-only`) before branching.
