@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bySession, loadCalls, loadPhases, summarize } from './tokens.ts';
+import { byCard, bySession, loadCalls, loadPhases, summarize } from './tokens.ts';
 
 const call = (id: string, ts: string, model: string, input: number, output: number, read = 0) =>
   JSON.stringify({
@@ -119,4 +119,49 @@ test('by session: one row per transcript, subagents folded in, most expensive fi
     start: '2026-12-01 09:00',
   });
   expect(rows[0].usd).toBeGreaterThan(rows[1].usd);
+});
+
+test('--by-card: sessions grouped by their first /pbi or /card (restarts summed; no card → "-")', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tokens-card-'));
+  const p = join(root, 'proj');
+  mkdirSync(p);
+  const user = (content: string) =>
+    JSON.stringify({ type: 'user', message: { role: 'user', content } });
+  const m = 'claude-sonnet-5-5';
+  const files: Record<string, string[]> = {
+    a: [user('C:/Program Files/Git/pbi 69'), call('a1', '2026-12-15T10:00:00Z', m, 100, 10)],
+    b: [
+      user(
+        '<command-message>pbi</command-message>\n<command-name>/pbi</command-name>\n<command-args>69 https://trello.com/c/x</command-args>',
+      ),
+      call('b1', '2026-12-15T11:00:00Z', m, 100, 10),
+    ],
+    c: [user('/card #12'), user('/pbi 99'), call('c1', '2026-12-15T12:00:00Z', m, 100, 10)],
+    e: [
+      user('You are a worker started by Orca'),
+      JSON.stringify({
+        type: 'assistant',
+        message: {
+          content: [
+            {
+              type: 'tool_use',
+              name: 'Skill',
+              input: { skill: 'card-gate', args: 'start 107 https://x' },
+            },
+          ],
+        },
+      }),
+      call('e1', '2026-12-15T14:00:00Z', m, 100, 10),
+    ],
+    d: [user('status report please'), call('d1', '2026-12-15T13:00:00Z', m, 100, 10)],
+  };
+  for (const [k, lines] of Object.entries(files))
+    writeFileSync(join(p, `${k}.jsonl`), lines.join('\n'));
+  const rows = byCard(bySession([root]));
+  const by = Object.fromEntries(rows.map(r => [r.card, r]));
+  expect(Object.keys(by).sort()).toEqual(['-', '107', '12', '69']);
+  expect(by['69']!.sessions).toBe(2);
+  expect(by['69']!.calls).toBe(2);
+  expect(by['12']!.sessions).toBe(1);
+  expect(by['-']!.sessions).toBe(1);
 });

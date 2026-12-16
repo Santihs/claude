@@ -1,10 +1,10 @@
 import { test, expect } from 'bun:test';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { install } from '../install.ts';
 import { drift } from '../sync.ts';
-import { hash, mergeSettings } from './_manifest.ts';
+import { claudeDirs, hash, mergeSettings } from './_manifest.ts';
 
 const REPO = resolve(import.meta.dir, '..');
 const fresh = () => mkdtempSync(join(tmpdir(), 'harness-install-'));
@@ -113,7 +113,7 @@ test('unreadable ledger: install still works and removes nothing', () => {
 
 test('#6 sync --project reports hook copies in a project that differ from this repo', async () => {
   const { projectCopies } = await import('../sync.ts');
-  const { mkdirSync, copyFileSync } = await import('node:fs');
+  const { copyFileSync } = await import('node:fs');
   const proj = fresh();
   mkdirSync(join(proj, '.claude', 'hooks'), { recursive: true });
   copyFileSync(join(REPO, 'hooks', 'guard-git.ts'), join(proj, '.claude', 'hooks', 'guard-git.ts'));
@@ -122,4 +122,13 @@ test('#6 sync --project reports hook copies in a project that differ from this r
   expect(projectCopies(REPO, proj)).toEqual([
     { path: join('.claude', 'hooks', 'test-gate.ts'), state: 'project-copy-stale' },
   ]);
+});
+
+test('claudeDirs: CLAUDE_CONFIG_DIR wins; else ~/.claude plus every ~/.claude-* that already has the harness', () => {
+  const home = fresh();
+  for (const d of ['.claude-work', '.claude-empty'])
+    mkdirSync(join(home, d, 'harness'), { recursive: true });
+  writeFileSync(join(home, '.claude-work', 'harness', 'manifest.json'), '{}');
+  expect(claudeDirs(home, undefined)).toEqual([join(home, '.claude'), join(home, '.claude-work')]);
+  expect(claudeDirs(home, '/x/cfg')).toEqual(['/x/cfg']);
 });

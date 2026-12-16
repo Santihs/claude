@@ -50,6 +50,7 @@ readStdin(raw => {
   // pushd, `bash -c "cd …"`, `env -C` change directory in ways the walker cannot follow: unknowable
   let prDir: string | null | undefined;
   let lost = false;
+  let prTokens: string[] = [];
   walkSegments(command, cwd || projectDir(), (tokens, segment, dir) => {
     if (prDir !== undefined) return;
     if (
@@ -58,7 +59,10 @@ readStdin(raw => {
       (tokens[0] === 'env' && tokens.some(t => /^(-C|--chdir)/.test(t)))
     )
       lost = true;
-    if (/\bgh\s+pr\s+create\b/.test(segment)) prDir = lost ? null : dir;
+    if (/\bgh\s+pr\s+create\b/.test(segment)) {
+      prDir = lost ? null : dir;
+      prTokens = tokens;
+    }
   });
   const block = (why: string): never => {
     logEvent('gate', { ok: false, reason: why }, sid);
@@ -74,6 +78,12 @@ readStdin(raw => {
     block(`${base} does not exist: cannot tell which checkout \`gh pr create\` runs in.`);
   // git prints `C:/x` on Windows; resolve() gives the OS form used in logs and messages.
   const dir = resolve(gitOut(base, ['rev-parse', '--show-toplevel']) ?? base);
+  // `gh pr create --repo o/r` from another checkout would test the wrong repo (parttime, 2026-12-15).
+  const target = repoFlag(prTokens);
+  if (target && !sameRepo(gitOut(dir, ['remote', 'get-url', 'origin']), target))
+    block(
+      `\`--repo ${target}\` is not the repo checked out at ${dir}: \`cd\` into its checkout first.`,
+    );
   const branch = gitOut(dir, ['symbolic-ref', '--quiet', '--short', 'HEAD']) ?? '';
   const root = mainCheckout(dir) ?? dir;
   // The repo registers its own copy of this gate (e.g. backend_gastro): two gates would run the same suite in
@@ -192,4 +202,27 @@ function recentGreenRun(dir: string, maxAgeMin: number): { ts: string } | null {
     }
   }
   return found;
+}
+
+/** Value of `-R`/`--repo` (`o/r` or `host/o/r`), or null. */
+function repoFlag(tokens: string[]): string | null {
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i] ?? '';
+    if (t === '-R' || t === '--repo') return tokens[i + 1] ?? null;
+    if (t.startsWith('--repo=')) return t.slice(7);
+  }
+  return null;
+}
+
+/** True when the origin URL points at `target` (owner/name, case-insensitive, any host or scheme). */
+function sameRepo(origin: string | null, target: string): boolean {
+  if (!origin) return false;
+  const slug = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/\.git$/, '')
+      .split(/[/:]/)
+      .slice(-2)
+      .join('/');
+  return slug(origin) === slug(target);
 }

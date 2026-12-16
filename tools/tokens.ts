@@ -1,7 +1,7 @@
 // Token meter CLI: usage and list-price USD per model and, with --events, per /card phase.
-// Usage: bun tools/tokens.ts <transcript.jsonl|dir…> [--events <events.jsonl>] [--by-session] [--json]
+// Usage: bun tools/tokens.ts <transcript.jsonl|dir…> [--events <events.jsonl>] [--by-session|--by-card] [--json]
 // Spec: docs/specs/2026-12-15-tokens.md · logic in hooks/_tokens.ts (shared with the SessionEnd hook).
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { loadCalls, loadPhases, summarize, totalUsd, usd, type Usage } from '../hooks/_tokens.ts';
 
@@ -9,6 +9,7 @@ export { loadCalls, loadPhases, summarize } from '../hooks/_tokens.ts';
 
 export type SessionRow = {
   project: string;
+  card: string | null;
   session: string;
   start: string;
   calls: number;
@@ -27,6 +28,45 @@ function sessionFiles(path: string): string[] {
 }
 
 /** One row per session, most expensive first. Subagent transcripts count toward their session. */
+// First card a session works: its Skill call (pbi/card/card-gate), `/pbi 69` typed or pasted
+// (also as `<command-args>` or Git Bash's `C:/…/Git/pbi 69`).
+const CARD_RE = [
+  /"name":"Skill","input":\{"skill":"(?:pbi|card|card-gate)","args":"(?:start |finish )?#?(\d+)/,
+  /<command-name>\/?(?:pbi|card)<\/command-name>(?:\\n|\s)*<command-args>#?(\d+)/,
+  /"type":"user","message":\{"role":"user","content":"(?:[^"/]*\/)*(?:pbi|card) #?(\d+)/,
+  /(?:^|\\n)\/(?:pbi|card) #?(\d+)/m,
+];
+
+export function cardOf(file: string): string | null {
+  const text = readFileSync(file, 'utf8');
+  const hits = CARD_RE.map(r => r.exec(text)).filter(m => m !== null);
+  hits.sort((a, b) => a.index - b.index);
+  return hits[0]?.[1] ?? null;
+}
+
+export type CardRow = {
+  card: string;
+  sessions: number;
+  calls: number;
+  usd: number;
+  models: string[];
+};
+
+/** Spend per card: every session that started `/pbi n` or `/card n` (restarts included); the rest under '-'. */
+export function byCard(rows: SessionRow[]): CardRow[] {
+  const m = new Map<string, CardRow>();
+  for (const r of rows) {
+    const k = r.card ?? '-';
+    const c = m.get(k) ?? { card: k, sessions: 0, calls: 0, usd: 0, models: [] };
+    c.sessions++;
+    c.calls += r.calls;
+    c.usd += r.usd;
+    c.models = [...new Set([...c.models, ...r.models])];
+    m.set(k, c);
+  }
+  return [...m.values()].sort((a, b) => b.usd - a.usd);
+}
+
 export function bySession(paths: string[]): SessionRow[] {
   return paths
     .flatMap(sessionFiles)
@@ -37,6 +77,7 @@ export function bySession(paths: string[]): SessionRow[] {
       const s = summarize(calls, []);
       return {
         project: basename(dirname(f)),
+        card: cardOf(f),
         session: sid,
         start: calls[0] ? new Date(calls[0].ts).toISOString().slice(0, 16).replace('T', ' ') : '',
         calls: calls.length,
@@ -76,9 +117,23 @@ if (import.meta.main) {
     console.error(
       missing.length
         ? `not found: ${missing.join(', ')}`
-        : 'usage: tokens.ts <path…> [--events f] [--by-session] [--json]',
+        : 'usage: tokens.ts <path…> [--events f] [--by-session|--by-card] [--json]',
     );
     process.exit(1);
+  }
+  if (args.includes('--by-card')) {
+    const rows = byCard(bySession(paths));
+    if (json) console.log(JSON.stringify(rows, null, 2));
+    else {
+      console.log(
+        `${'card'.padEnd(6)}${'usd'.padStart(9)}${'sess'.padStart(6)}${'calls'.padStart(7)}  models`,
+      );
+      for (const r of rows)
+        console.log(
+          `${r.card.padEnd(6)}${r.usd.toFixed(2).padStart(9)}${String(r.sessions).padStart(6)}${String(r.calls).padStart(7)}  ${r.models.join(', ')}`,
+        );
+    }
+    process.exit(0);
   }
   if (args.includes('--by-session')) {
     const rows = bySession(paths);
@@ -89,7 +144,7 @@ if (import.meta.main) {
       );
       for (const r of rows)
         console.log(
-          `${r.start.padEnd(18)}${r.usd.toFixed(2).padStart(9)}${String(r.calls).padStart(7)}  ${r.project} · ${r.session.slice(0, 8)} · ${r.models.join(', ')}`,
+          `${r.start.padEnd(18)}${r.usd.toFixed(2).padStart(9)}${String(r.calls).padStart(7)}  ${r.project} · ${r.session.slice(0, 8)} · #${r.card ?? '-'} · ${r.models.join(', ')}`,
         );
     }
     process.exit(0);

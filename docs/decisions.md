@@ -2,6 +2,12 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-15 — Parttime frictions fixed in the harness
+
+- **Context:** parttime run: `gh pr create --repo <other>` gated the cwd's checkout; the harness was installed by hand per config dir; `new-project.ts` added `[@santihs]` release/commit files to team repos; spend per card needed a manual grep; Orca workers ran `/pbi` with no plan mode.
+- **Decision:** test-gate blocks when `-R/--repo` is not the checkout's origin; `install.ts`/`sync.ts` cover `~/.claude` plus every `~/.claude-*` already holding the harness (`CLAUDE_CONFIG_DIR` still pins one); scaffold skips `.release-it.js` and `.githooks/` when the repo has its own convention; `tokens.ts --by-card` groups sessions by their first pbi/card/card-gate Skill call or typed `/pbi n`, restarts included; `/card` says never run as an Orca worker.
+- **Consequences:** a new config dir is picked up after one manual `CLAUDE_CONFIG_DIR=… bun install.ts`.
+
 ## 2026-12-15 — Fetch one card, never the whole board
 
 - **Context:** `trelloReadCard list_by_board` on GAMA (118 cards) returned 261k chars (~65k tokens), half of it DONE/REMOVED; `card-gate` ran it on every `/pbi`, and coordination re-read it, paying it again as cache reads on each later call.

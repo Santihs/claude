@@ -1,5 +1,5 @@
 // What the harness installs and where. Shared by install.ts and sync.ts.
-// Target = Claude config dir: $CLAUDE_CONFIG_DIR, else ~/.claude (Windows: %USERPROFILE%\.claude).
+// Target = Claude config dirs: $CLAUDE_CONFIG_DIR, else ~/.claude plus harness-installed ~/.claude-* (claudeDirs).
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -7,6 +7,18 @@ import { join, relative, sep } from 'node:path';
 
 export const claudeDir = (): string => process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude');
 export const LEDGER = join('harness', 'manifest.json');
+/**
+ * Config dirs to install into: $CLAUDE_CONFIG_DIR alone when set; else ~/.claude plus every ~/.claude-*
+ * the harness was already installed in (e.g. ~/.claude-work), so a second account never falls behind.
+ */
+export function claudeDirs(home = homedir(), env = process.env.CLAUDE_CONFIG_DIR): string[] {
+  if (env) return [env];
+  const extra = readdirSync(home)
+    .filter(d => d.startsWith('.claude-') && existsSync(join(home, d, LEDGER)))
+    .sort()
+    .map(d => join(home, d));
+  return [join(home, '.claude'), ...extra];
+}
 /** settings.json keys the harness owns (objects merged, arrays unioned). */
 export const SETTINGS_KEYS = [
   'hooks',

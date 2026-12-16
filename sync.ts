@@ -6,7 +6,7 @@
 // Exit 1 when there is drift (usable in scripts/CI).
 import { copyFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { claudeDir, entries, hash, LEDGER } from './tools/_manifest.ts';
+import { claudeDirs, entries, hash, LEDGER } from './tools/_manifest.ts';
 
 export type Drift = {
   path: string;
@@ -58,21 +58,24 @@ export function drift(repo: string, dir: string): Drift[] {
 
 if (import.meta.main) {
   const repo = import.meta.dir;
-  const dir = claudeDir();
   const pi = process.argv.indexOf('--project');
-  const found = [
-    ...drift(repo, dir),
-    ...(pi > 0 && process.argv[pi + 1] ? projectCopies(repo, process.argv[pi + 1]) : []),
-  ];
-  if (process.argv.includes('--pull')) {
-    const map = new Map(entries(repo).map(e => [e.dst, e.src]));
-    for (const d of found.filter(x => x.state === 'installed-edited')) {
-      copyFileSync(join(dir, d.path), join(repo, map.get(d.path)!));
-      console.log(`pulled ${d.path} → ${map.get(d.path)}`);
+  let failed = false;
+  for (const dir of claudeDirs()) {
+    const found = [
+      ...drift(repo, dir),
+      ...(pi > 0 && process.argv[pi + 1] ? projectCopies(repo, process.argv[pi + 1]) : []),
+    ];
+    if (process.argv.includes('--pull')) {
+      const map = new Map(entries(repo).map(e => [e.dst, e.src]));
+      for (const d of found.filter(x => x.state === 'installed-edited')) {
+        copyFileSync(join(dir, d.path), join(repo, map.get(d.path)!));
+        console.log(`pulled ${d.path} → ${map.get(d.path)}`);
+      }
+    } else {
+      for (const d of found) console.log(`${d.state.padEnd(18)} ${d.path}`);
+      console.log(found.length ? `${found.length} drifted → ${dir}` : `no drift → ${dir}`);
     }
-  } else {
-    for (const d of found) console.log(`${d.state.padEnd(18)} ${d.path}`);
-    console.log(found.length ? `${found.length} drifted` : 'no drift');
+    if (found.length && !process.argv.includes('--pull')) failed = true;
   }
-  process.exit(found.length && !process.argv.includes('--pull') ? 1 : 0);
+  process.exit(failed ? 1 : 0);
 }

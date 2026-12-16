@@ -25,6 +25,7 @@ Read the card, linked docs and the code involved; reuse before writing new code.
 approach, tests to write first (named as business cases), how each acceptance criterion will be proven, commits,
 estimate, risks (money, auth, data, prod), open questions with your recommended answer. Approval only through `ExitPlanMode`: the human must see this plan before any code, so "go ahead" or similar
 written before the plan existed does not count. If plan mode is unavailable, end your turn with the plan.
+Run it in an interactive session, never as an Orca worker: workers get no plan mode or human stop (2026-12-15: $2.65, no result).
 After approval, work alone to the PR. Model per phase: plan on Opus, implement on Sonnet (`/model opusplan` does
 both); review via the `reviewer` subagent (Sonnet), Opus only for money, auth, data or migration risk.
 

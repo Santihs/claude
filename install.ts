@@ -2,7 +2,7 @@
 // Usage: bun install.ts [--dry-run]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { claudeDir, entries, expand, hash, LEDGER, mergeSettings } from './tools/_manifest.ts';
+import { claudeDirs, entries, expand, hash, LEDGER, mergeSettings } from './tools/_manifest.ts';
 
 export type Action = {
   kind: 'copy' | 'skip' | 'settings' | 'remove' | 'kept-edited';
@@ -107,13 +107,14 @@ export function install(
 
 if (import.meta.main) {
   const dryRun = process.argv.includes('--dry-run');
-  const dir = claudeDir();
-  const actions = install(import.meta.dir, dir, { dryRun });
-  for (const act of actions.filter(x => x.kind !== 'skip'))
+  for (const dir of claudeDirs()) {
+    const actions = install(import.meta.dir, dir, { dryRun });
+    for (const act of actions.filter(x => x.kind !== 'skip'))
+      console.log(
+        `${dryRun ? 'would ' : ''}${act.kind} ${act.path}${act.backup ? `  (backup: ${act.backup})` : ''}`,
+      );
     console.log(
-      `${dryRun ? 'would ' : ''}${act.kind} ${act.path}${act.backup ? `  (backup: ${act.backup})` : ''}`,
+      `${actions.filter(a => a.kind !== 'skip').length} changed, ${actions.filter(a => a.kind === 'skip').length} unchanged → ${dir}`,
     );
-  console.log(
-    `${actions.filter(a => a.kind !== 'skip').length} changed, ${actions.filter(a => a.kind === 'skip').length} unchanged → ${dir}`,
-  );
+  }
 }

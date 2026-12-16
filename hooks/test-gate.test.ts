@@ -377,3 +377,19 @@ test('the in-repo copy of the gate still gates (a repo that copies this code kee
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /1 failed/);
 });
+
+test('--repo/-R naming another repo than the checkout blocks before running its suite', () => {
+  const { wt } = repoWithWorktree('test-gate-repo-');
+  spawnSync('git', ['-C', wt, 'remote', 'add', 'origin', 'https://github.com/team/frontend_x.git']);
+  for (const cmd of [
+    'gh pr create --repo team/backend_x --base dev',
+    'gh pr create -R team/backend_x',
+    'gh pr create --repo=team/backend_x',
+  ]) {
+    const r = gate(cmd, wt, GREEN);
+    assert.equal(r.result, 'block', cmd);
+    assert.match(r.stderr, /team\/backend_x/, cmd);
+  }
+  for (const cmd of ['gh pr create --repo team/frontend_x', 'gh pr create -R TEAM/Frontend_X'])
+    assert.equal(gate(cmd, wt, GREEN).result, 'allow', cmd);
+});
