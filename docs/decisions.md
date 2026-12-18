@@ -2,6 +2,12 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-18 — claude-obsidian off by default; subagent models
+
+- **Context:** /doctor over 50 sessions: claude-obsidian had 1 skill call in its lifetime but 10 skills + hooks in every session; two agents were pinned to sonnet-4-6 ($3/$15 vs $2/$10); built-in subagents inherited Opus.
+- **Decision:** `claude-obsidian` is `false` in `global/settings.json` (enable it per vault repo); agents use `model: sonnet`; global rule: read-only subagents get `model: haiku` or `sonnet`.
+- **Consequences:** a vault repo must set `enabledPlugins` true in its own `.claude/settings.json`.
+
 ## 2026-12-15 — Parttime frictions fixed in the harness
 
 - **Context:** parttime run: `gh pr create --repo <other>` gated the cwd's checkout; the harness was installed by hand per config dir; `new-project.ts` added `[@santihs]` release/commit files to team repos; spend per card needed a manual grep; Orca workers ran `/pbi` with no plan mode.

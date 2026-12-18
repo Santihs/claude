@@ -27,6 +27,7 @@ Project CLAUDE.md wins on conflict; the stricter rule wins on safety.
 
 - Use a subagent when the work needs its own context (a fresh-eyes review before a PR) or can run in parallel; otherwise do it inline.
 - Depth comes from the effort setting (`/effort`), not from emphatic wording in prompts.
+- Read-only subagents (`web-fetch`, `Explore`) inherit the session model unless told: pass `model: haiku` or `sonnet`.
 
 ## Context
 

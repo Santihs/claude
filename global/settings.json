@@ -47,7 +47,7 @@
   },
   "enabledPlugins": {
     "caveman@caveman": true,
-    "claude-obsidian@claude-obsidian-marketplace": true
+    "claude-obsidian@claude-obsidian-marketplace": false
   },
   "extraKnownMarketplaces": {
     "claude-obsidian-marketplace": {
