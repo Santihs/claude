@@ -1,8 +1,9 @@
+import { usd } from '../hooks/_tokens.ts';
 import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { byCard, bySession, loadCalls, loadPhases, summarize } from './tokens.ts';
+import { byCard, byPhase, bySession, loadCalls, loadPhases, summarize } from './tokens.ts';
 
 const call = (id: string, ts: string, model: string, input: number, output: number, read = 0) =>
   JSON.stringify({
@@ -164,4 +165,55 @@ test('--by-card: sessions grouped by their first /pbi or /card (restarts summed;
   expect(by['69']!.calls).toBe(2);
   expect(by['12']!.sessions).toBe(1);
   expect(by['-']!.sessions).toBe(1);
+});
+
+test('5.6 models are priced like the official table', () => {
+  const u = {
+    calls: 1,
+    input: 1e6,
+    cacheWrite: 2e6,
+    cacheWrite1h: 1e6,
+    cacheRead: 1e6,
+    output: 1e6,
+  };
+  expect(usd('claude-opus-5-6', u)).toBeCloseTo(4 + 5 + 8 + 0.2 + 20);
+  expect(usd('claude-sonnet-5-6', u)).toBeCloseTo(2 + 2.5 + 4 + 0.1 + 10);
+});
+
+test('parallel cards sharing one events log keep their own phases', () => {
+  const d = mkdtempSync(join(tmpdir(), 'tokens-par-'));
+  const session = (card: string, id: string, ts: string, output: number) =>
+    writeFileSync(
+      join(d, `s${card}.jsonl`),
+      [
+        JSON.stringify({ type: 'user', message: { role: 'user', content: `/pbi ${card}` } }),
+        call(id, ts, 'opus', 1, output),
+      ].join('\n'),
+    );
+  session('1', 'a', '2026-12-01T10:05:00Z', 100);
+  session('2', 'b', '2026-12-01T10:06:00Z', 7);
+  const ev = join(d, 'events.log');
+  const mark = (ts: string, pbi: string, p: string) =>
+    JSON.stringify({ ts, event: 'phase', data: { pbi, phase: p, state: 'start' } });
+  writeFileSync(
+    ev,
+    [mark('2026-12-01T10:00:00Z', '1', 'plan'), mark('2026-12-01T10:01:00Z', '2', 'review')].join(
+      '\n',
+    ),
+  );
+  mkdirSync(join(d, 's1', 'subagents'), { recursive: true });
+  writeFileSync(
+    join(d, 's1', 'subagents', 'x.jsonl'),
+    call('c', '2026-12-01T10:07:00Z', 'opus', 1, 3),
+  );
+  const cli = Bun.spawnSync([
+    'bun',
+    join(import.meta.dir, 'tokens.ts'),
+    join(d, 's1.jsonl'),
+    '--json',
+  ]);
+  expect(JSON.parse(cli.stdout.toString()).byModel.opus.output).toBe(103);
+  const s = byPhase([d], ev);
+  expect(s.plan?.output).toBe(103);
+  expect(s.review?.output).toBe(7);
 });

@@ -15,12 +15,12 @@ export type Call = { id: string; ts: number; model: string; usage: Usage };
 export type Window = { phase: string; start: number; end: number };
 export type Summary = { byModel: Record<string, Usage>; byPhase: Record<string, Usage> };
 
-// USD per million tokens, from platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-15).
+// USD per million tokens, from platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-21).
 // Haiku 5.5 uses the ≤100k-prompt rates; longer prompts cost 5x, so Haiku cost is a lower bound.
 type Price = { input: number; write5m: number; write1h: number; read: number; output: number };
 const PRICES: [RegExp, Price][] = [
-  [/opus-5-5/, { input: 4, write5m: 5, write1h: 8, read: 0.2, output: 20 }],
-  [/sonnet-5-5/, { input: 2, write5m: 2.5, write1h: 4, read: 0.1, output: 10 }],
+  [/opus-5-[56]/, { input: 4, write5m: 5, write1h: 8, read: 0.2, output: 20 }],
+  [/sonnet-5-[56]/, { input: 2, write5m: 2.5, write1h: 4, read: 0.1, output: 10 }],
   [/haiku-5-5/, { input: 0.1, write5m: 0.125, write1h: 0.2, read: 0.01, output: 0.5 }],
 ];
 
@@ -105,15 +105,17 @@ export function loadCalls(paths: string[]): Call[] {
 }
 
 /** Phase windows from log-event `phase start|end` lines; an unended phase runs to the end. */
-export function loadPhases(eventsFile: string): Window[] {
+export function loadPhases(eventsFile: string, card?: string | null): Window[] {
   const out: Window[] = [];
   const open = new Map<string, number>();
   for (const line of readFileSync(eventsFile, 'utf8').split('\n')) {
     const e = parse(line) as {
       ts?: string;
       event?: string;
-      data?: { phase?: string; state?: string };
+      data?: { pbi?: string; phase?: string; state?: string };
     } | null;
+    // parallel sessions share the log: another card's markers are not ours
+    if (card && e?.data?.pbi && String(e.data.pbi) !== card) continue;
     const phase = e?.data?.phase;
     const ts = Date.parse(e?.ts ?? '');
     if (e?.event !== 'phase' || !phase || Number.isNaN(ts)) continue;

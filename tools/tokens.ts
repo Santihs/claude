@@ -3,7 +3,15 @@
 // Spec: docs/specs/2026-12-15-tokens.md · logic in hooks/_tokens.ts (shared with the SessionEnd hook).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { loadCalls, loadPhases, summarize, totalUsd, usd, type Usage } from '../hooks/_tokens.ts';
+import {
+  add,
+  loadCalls,
+  loadPhases,
+  summarize,
+  totalUsd,
+  usd,
+  type Usage,
+} from '../hooks/_tokens.ts';
 
 export { loadCalls, loadPhases, summarize } from '../hooks/_tokens.ts';
 
@@ -89,6 +97,25 @@ export function bySession(paths: string[]): SessionRow[] {
     .sort((a, b) => b.usd - a.usd);
 }
 
+/** A session file brings its <sid>/subagents along. */
+const withSubagents = (paths: string[]): string[] =>
+  paths.flatMap(p => {
+    const sub = join(p.replace(/\.jsonl$/, ''), 'subagents');
+    return p.endsWith('.jsonl') && existsSync(sub) ? [p, sub] : [p];
+  });
+
+/** Usage per phase, each session matched only against its own card's markers. */
+export function byPhase(paths: string[], events: string): Record<string, Usage> {
+  const out: Record<string, Usage> = {};
+  for (const f of paths.flatMap(sessionFiles)) {
+    const sub = join(dirname(f), basename(f, '.jsonl'), 'subagents');
+    const calls = loadCalls(existsSync(sub) ? [f, sub] : [f]);
+    const s = summarize(calls, loadPhases(events, cardOf(f)));
+    for (const [phase, u] of Object.entries(s.byPhase)) add(out, phase, u);
+  }
+  return out;
+}
+
 const COLS = ['calls', 'input', 'cacheW', 'cacheR', 'output', 'usd'];
 
 function table(
@@ -149,7 +176,8 @@ if (import.meta.main) {
     }
     process.exit(0);
   }
-  const s = summarize(loadCalls(paths), events ? loadPhases(events) : []);
+  const s = summarize(loadCalls(withSubagents(paths)), []);
+  if (events) s.byPhase = byPhase(paths, events);
   const total = totalUsd(s.byModel);
   if (json) console.log(JSON.stringify({ ...s, ...total }, null, 2));
   else {
