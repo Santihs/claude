@@ -2,6 +2,12 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-21 — 1M window for Sonnet 5.6 and Opus 5.6
+
+- **Context:** `modelSettings` had `autoCompactWindow: 1000000` for older models only; the 5.6 models ran with a 400k window. The installer also dropped `modelSettings` (not in `SETTINGS_KEYS`).
+- **Decision:** `global/settings.json` sets 1M for both 5.6 models; `modelSettings` is a harness-owned key.
+- **Consequences:** a new model needs its entry here. A larger window lowers the percentage used, not the tokens spent; sessions can grow further before compacting.
+
 ## 2026-12-18 — claude-obsidian off by default; subagent models
 
 - **Context:** /doctor over 50 sessions: claude-obsidian had 1 skill call in its lifetime but 10 skills + hooks in every session; two agents were pinned to sonnet-4-6 ($3/$15 vs $2/$10); built-in subagents inherited Opus.

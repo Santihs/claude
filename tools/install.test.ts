@@ -28,6 +28,7 @@ test('settings: harness keys merged, user keys kept, {{CLAUDE_DIR}} expanded, or
   const s = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8'));
   expect(s.model).toBe('opus');
   expect(s.outputStyle).toBe('Concise');
+  expect(s.modelSettings['claude-sonnet-5-6'].autoCompactWindow).toBe(1000000);
   expect(s.enabledPlugins['mine@x']).toBe(true);
   expect(JSON.stringify(s.hooks)).not.toContain('{{CLAUDE_DIR}}');
   expect(actions.find(a => a.path === 'settings.json')?.backup).toContain('harness-2026-01-01');
