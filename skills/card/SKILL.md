@@ -19,15 +19,24 @@ The card has a clear goal, acceptance criteria, size ≤ medium, and is not bloc
 No card yet? Create it first and take `<n>` from the returned URL or short id; never pick "the next number" yourself, because parallel sessions pick the same one.
 Update the local default branch (`git fetch`, `pull --ff-only`) before branching.
 
+## Analyze
+
+Read the card yourself. Code and long docs go to one `Explore` subagent with `model: sonnet`, before `EnterPlanMode`
+(`--autonomous` too); skip it only when the card already names the 1–3 files to touch, and then read those files yourself.
+Brief it with the card text, acceptance criteria and what to look for. Ask for a summary (≤ 150 lines, no file dumps):
+code involved, what to reuse, existing tests, risks, each with `file:line`, plus what it did not check.
+Then re-read, only those ranges, whatever you will change or quote in the plan: the summary is a map, not evidence.
+
 ## Plan: the one human stop
 
-Read the card, linked docs and the code involved; reuse before writing new code. Plan in plan mode: context, files,
+Reuse before writing new code. In plan mode do not explore again, only targeted reads to fill a gap (a wider scope
+after feedback gets one more `Explore` subagent). Plan in plan mode: context, files,
 approach, tests to write first (named as business cases), how each acceptance criterion will be proven, commits,
 estimate, risks (money, auth, data, prod), open questions with your recommended answer. Approval only through `ExitPlanMode`: the human must see this plan before any code, so "go ahead" or similar
 written before the plan existed does not count. If plan mode is unavailable, end your turn with the plan.
 Run it in an interactive session, never as an Orca worker: workers get no plan mode or human stop (2026-12-15: $2.65, no result).
 After approval, work alone to the PR. Model per phase: plan on Opus, implement on Sonnet (`/model opusplan` does
-both); review via the `reviewer` subagent (Sonnet), Opus only for money, auth, data or migration risk.
+both; `--autonomous` has no plan mode, so its plan runs on the session model); review via the `reviewer` subagent (Sonnet), Opus only for money, auth, data or migration risk.
 
 `--autonomous` (only when the human typed it): write the plan to `<scratchpad>/plan-<n>.md` instead of stopping, with
 the time/token budget available and whether to finish fast or use it. If something outside the code blocks you

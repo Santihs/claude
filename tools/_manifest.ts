@@ -71,6 +71,23 @@ export const expand = (text: string, dir: string): string =>
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+type HookGroup = { hooks: { command?: string }[] } & Json;
+type Hooks = Record<string, HookGroup[]>;
+
+/** Harness hooks are replaced (so removed ones disappear); hooks added by other tools stay. */
+function mergeHooks(current: Hooks = {}, harness: Hooks): Hooks {
+  const out: Hooks = {};
+  for (const event of new Set([...Object.keys(harness), ...Object.keys(current)])) {
+    const foreign = (current[event] ?? []).flatMap(group => {
+      const hooks = group.hooks.filter(h => !h.command?.includes('/harness/hooks/'));
+      return hooks.length ? [{ ...group, hooks }] : [];
+    });
+    const groups = [...(harness[event] ?? []), ...foreign];
+    if (groups.length) out[event] = groups;
+  }
+  return out;
+}
+
 /** Merge harness keys into the user's settings: objects deep-merged, arrays unioned, rest of the file kept. */
 export function mergeSettings(current: Json, harness: Json): Json {
   const merge = (a: unknown, b: unknown): unknown => {
@@ -88,6 +105,11 @@ export function mergeSettings(current: Json, harness: Json): Json {
   const out: Json = { ...current };
   for (const k of SETTINGS_KEYS)
     if (k in harness)
-      out[k] = k === 'hooks' || k === 'statusLine' ? harness[k] : merge(current[k], harness[k]);
+      out[k] =
+        k === 'hooks'
+          ? mergeHooks(current[k] as Hooks | undefined, harness[k] as Hooks)
+          : k === 'statusLine'
+            ? harness[k]
+            : merge(current[k], harness[k]);
   return out;
 }

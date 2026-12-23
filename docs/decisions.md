@@ -2,6 +2,18 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-23 — Install keeps hooks added by other tools
+
+- **Context:** `mergeSettings` replaced the whole `hooks` key, so `install.ts` removed Orca's agent hooks from `~/.claude/settings.json`.
+- **Decision:** only commands under `/harness/hooks/` are replaced; any other hook entry is kept, after the harness ones.
+- **Consequences:** a hand-added hook now survives installs; remove it by hand if unwanted.
+
+## 2026-12-23 — /card explores code with a Sonnet subagent
+
+- **Context:** `/card` read the code in the main session; parttime `/pbi` already delegates it (backend_gastro `f70a726`, #224).
+- **Decision:** `/card` has an Analyze step: one `Explore` subagent with `model: sonnet` before plan mode; the plan stays on Opus. Contract test in `tools/card-skill-contract.test.ts`.
+- **Consequences:** less Opus context spent on reading; the session re-reads only what it will change or quote.
+
 ## 2026-12-21 — 1M window for Sonnet 5.6 and Opus 5.6
 
 - **Context:** `modelSettings` had `autoCompactWindow: 1000000` for older models only; the 5.6 models ran with a 400k window. The installer also dropped `modelSettings` (not in `SETTINGS_KEYS`).

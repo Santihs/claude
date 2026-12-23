@@ -133,3 +133,24 @@ test('claudeDirs: CLAUDE_CONFIG_DIR wins; else ~/.claude plus every ~/.claude-* 
   expect(claudeDirs(home, undefined)).toEqual([join(home, '.claude'), join(home, '.claude-work')]);
   expect(claudeDirs(home, '/x/cfg')).toEqual(['/x/cfg']);
 });
+
+test('merging keeps hooks other tools added and drops stale harness ones', () => {
+  const group = (command: string, matcher?: string) => ({
+    ...(matcher ? { matcher } : {}),
+    hooks: [{ type: 'command', command }],
+  });
+  const harness = { hooks: { PreToolUse: [group('bun "/c/harness/hooks/guard-git.ts"', 'Bash')] } };
+  const current = {
+    hooks: {
+      PreToolUse: [group('bun "/c/harness/hooks/old.ts"', 'Bash'), group('orca-hook', '*')],
+      Stop: [group('orca-hook')],
+      SessionEnd: [group('bun "/c/harness/hooks/gone.ts"')],
+    },
+  };
+  const merged = mergeSettings(current, harness);
+  expect(merged.hooks).toEqual({
+    PreToolUse: [...harness.hooks.PreToolUse, group('orca-hook', '*')],
+    Stop: [group('orca-hook')],
+  });
+  expect(mergeSettings(merged, harness)).toEqual(merged);
+});
