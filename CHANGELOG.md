@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.5.0](https://github.com/Santihs/claude/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+### 🚀 Features
+
+* concise output style everywhere — outputStyle becomes a harness-owned settings key set to Concise in global settings; install test covers it ([4118546](https://github.com/Santihs/claude/commit/41185463bf8e9693f56516ba4e01b01b4d900177))
+* fetch one card, never the whole board — global rule to fetch MCP items by id/URL or narrow first (dumps go to a file, a script slims them); /card fetches only its card; GAMA board dump measured at ~65k tokens vs ~3k slim ([eee9eec](https://github.com/Santihs/claude/commit/eee9eecae086f6e96e2bf9cdedb9082831b3b072))
+
+### 🐛 Bug Fixes
+
+* 1M window for sonnet and opus 5.6 — installer now merges modelSettings, which it silently dropped ([2c3eb42](https://github.com/Santihs/claude/commit/2c3eb42e4509035e685947977cad3f7d8f7cc3e7))
+* install keeps other tools' hooks, /card explores with sonnet — mergeSettings replaces only /harness/hooks/ commands; Explore subagent before plan mode ([41c3a06](https://github.com/Santihs/claude/commit/41c3a06dc6ab01b1807806dd59602ea1b2b7a3cc))
+* parttime frictions — test-gate blocks when gh pr create --repo/-R is not the checkout's origin (it gated the cwd's repo); install/sync cover ~/.claude plus every ~/.claude-* already holding the harness; new-project skips the personal .release-it.js and .githooks/ when the repo has its own convention; tokens.ts --by-card groups sessions by their first pbi/card/card-gate call, restarts included; /card never runs as an Orca worker ([efa8f62](https://github.com/Santihs/claude/commit/efa8f62a305468b5e244c025a6e19cf2afe7f4a9))
+* token meter for parallel cards — price opus/sonnet 5.6, match phases only against the session's own card, count subagents when given a session file ([3bb42b4](https://github.com/Santihs/claude/commit/3bb42b4f5f0d58449dbcd7cae4739765b774c0a6))
+
+### 🔧 Chores
+
+* bump dev dependencies — @types/bun 1.5.0 and lockfile transitive updates ([cfafd6e](https://github.com/Santihs/claude/commit/cfafd6e49ca794bf9e4c5e9dcdc524a72d09b563))
+* doctor cleanup — claude-obsidian off by default (enable per vault repo), global rule to pass model haiku/sonnet to read-only subagents; /doctor over 50 sessions found 1 lifetime skill call against 10 skills and hooks in every session ([e3af5aa](https://github.com/Santihs/claude/commit/e3af5aa913631856db40820c05dd0bd0cf9760e6))
+
 ## [0.4.0](https://github.com/Santihs/claude/compare/v0.3.1...v0.4.0) (2026-12-15)
 
 ### 🚀 Features
