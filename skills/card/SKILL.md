@@ -48,9 +48,7 @@ the time/token budget available and whether to finish fast or use it. If somethi
 - Each acceptance criterion is proven by a named test that failed before the change for the right reason (keep that red output).
 - Tests assert outcomes, mock only external boundaries, have no sleeps or order dependence.
 - The repo's CI steps pass locally. A failure is never called flaky without evidence.
-- If the change affects a runnable app, `/verify` was run and its result reported; if it cannot run, say what was not verified.
-  If you cannot invoke `/verify`, exercise the running app yourself and ask the user to run it.
-  A repo with no recorded run recipe can use `/run-skill-generator` once.
+- Change to a UI or user flow: run the repo's smoke script if it has one; run `/verify` only when the user asks (it costs plan quota); say what was not verified.
 - One final review by the `reviewer` agent (`/code-review high` for money/auth). Real findings are fixed.
   Out-of-scope bugs become proposed cards, not silent fixes.
 - Commits in the repo's format. PR opened with `gh pr create`. `gh pr checks <pr> --watch` shows every required check green ("no checks reported" is not green).

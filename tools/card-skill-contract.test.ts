@@ -33,13 +33,12 @@ test('plan mode does not explore again and approval stays native', () => {
   expect(plan).toContain('ExitPlanMode');
 });
 
-test('done on a runnable app requires /verify, in the skill and the global rules', () => {
+test('/verify is on request only; UI changes run the repo smoke script, in the skill and the global rules', () => {
   const global = readFileSync(join(import.meta.dir, '..', 'global', 'CLAUDE.md'), 'utf8');
-  const done = section('Done when');
-  expect(done).toMatch(/runnable app[^.]*`\/verify`[^.]*result[^.]*reported/i);
-  expect(done).toMatch(/cannot run[^.]*not verified/i);
-  expect(done).toContain('`/run-skill-generator` once');
-  expect(done).toMatch(/cannot invoke[^.]*ask the user/i);
-  expect(global).toMatch(/cannot invoke[^\n]*ask the user/i);
-  expect(global).toMatch(/runnable app[^\n]*`\/verify`[^\n]*before[^\n]*"done"[^\n]*not verified/i);
+  for (const text of [section('Done when'), global]) {
+    expect(text).toMatch(/UI or user flow[^\n]*smoke/i);
+    expect(text).toMatch(/`\/verify` only when the user asks/i);
+    expect(text).toMatch(/not verified/i);
+  }
+  expect(skill).not.toContain('/run-skill-generator');
 });

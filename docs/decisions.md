@@ -2,6 +2,12 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-24 — /verify only on request
+
+- **Context:** $20 plan, about 8 tasks per 5 h window. In `barrier/web`, one `/verify` cost about 15–25% of a card (API-price weighting, a proxy for the plan limit).
+- **Decision:** UI or flow changes run the repo's smoke script if it has one; `/verify` only when the user asks. Supersedes the mandatory `/verify` of 2026-12-23.
+- **Consequences:** visual bugs that only a driven app shows can reach a PR; the report must say what was not verified.
+
 ## 2026-12-23 — Verify in the running app, threat model, review CI, /maintain
 
 - **Context:** comparison with Boris Cherny's Claude Code tips: tests alone were the only proof, new repos had no threat model or CI review, no maintenance routine.
