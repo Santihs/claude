@@ -14,3 +14,6 @@ skills/synced/
 logs/
 .claude/logs/
 node_modules/
+
+# local git worktrees for parallel sessions
+.worktree/
