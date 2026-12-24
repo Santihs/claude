@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.6.0](https://github.com/Santihs/claude/compare/v0.5.0...v0.6.0) (2026-12-24)
+
+### 🚀 Features
+
+* maintain skill for weekly repo maintenance — one evidence-backed PR per run, safe to run unattended from a routine, contract test ([c80f78a](https://github.com/Santihs/claude/commit/c80f78a0dfac46bafbf3d17d218daa62112844ec))
+* require /verify before done on runnable apps — /card done-when and global rules, with contract test ([8723214](https://github.com/Santihs/claude/commit/8723214dedb3668fcc45ee8d7e86d7ab592515cd))
+* scaffold threat model and Claude review workflow — new-project adds docs/SECURITY.md and .github/workflows/claude-review.yml, skips the workflow when one already uses claude-code-action ([d0dee20](https://github.com/Santihs/claude/commit/d0dee2006c88855abec99fd69624da5b028edf72))
+
+### 🐛 Bug Fixes
+
+* /verify only on request — UI changes run the repo smoke script, to save plan quota ([645890b](https://github.com/Santihs/claude/commit/645890b21fac4b6d47cb4adbdf7b0b10006de258))
+
+### 🔧 Chores
+
+* ignore .worktree — local worktrees for parallel Orca sessions ([de01c4d](https://github.com/Santihs/claude/commit/de01c4de557ec2d990ad0bef0bdfe88ba09c3bfd))
+
+### 📚 Docs
+
+* verify, threat model and maintain — README, decision entry, fallback when /verify cannot be invoked ([f56a3f9](https://github.com/Santihs/claude/commit/f56a3f96257a6b8c8821f4851fa0170648d732bb))
+
 ## [0.5.0](https://github.com/Santihs/claude/compare/v0.4.0...v0.5.0) (2026-12-23)
 
 ### 🚀 Features
