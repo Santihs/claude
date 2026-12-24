@@ -31,6 +31,25 @@ export function hasOwnConvention(target: string): boolean {
   return existsSync(target) && readdirSync(target).some(n => OWN_CONVENTION.test(n));
 }
 
+const WORKFLOWS = join('.github', 'workflows');
+const REVIEW_WORKFLOW = join(WORKFLOWS, 'claude-review.yml');
+// A `uses:` step, not a mention: commented-out lines do not count.
+const CLAUDE_ACTION = /^\s*(-\s+)?uses:\s*["']?anthropics\/claude-code-action[@/]/m;
+
+/** True when any workflow already runs claude-code-action: a second one would review each PR twice. */
+export function hasClaudeAction(target: string): boolean {
+  const dir = join(target, WORKFLOWS);
+  return (
+    existsSync(dir) &&
+    readdirSync(dir, { withFileTypes: true }).some(
+      f =>
+        !f.isDirectory() &&
+        /\.ya?ml$/.test(f.name) &&
+        CLAUDE_ACTION.test(readFileSync(join(dir, f.name), 'utf8')),
+    )
+  );
+}
+
 export function scaffold(
   target: string,
   name = basename(resolve(target)),
@@ -39,6 +58,7 @@ export function scaffold(
   const kept: string[] = [];
   const skipped: string[] = [];
   const own = hasOwnConvention(target);
+  const reviews = hasClaudeAction(target);
   for (const src of walk(TEMPLATE)) {
     const rel = relative(TEMPLATE, src);
     const dst = join(target, rel);
@@ -48,6 +68,10 @@ export function scaffold(
     }
     if (existsSync(dst)) {
       kept.push(rel);
+      continue;
+    }
+    if (reviews && rel === REVIEW_WORKFLOW) {
+      skipped.push(rel);
       continue;
     }
     mkdirSync(dirname(dst), { recursive: true });
@@ -69,6 +93,14 @@ if (import.meta.main) {
   const { created, kept, skipped } = scaffold(target, i > 0 ? process.argv[i + 1] : undefined);
   for (const c of created) console.log(`created ${c}`);
   for (const k of kept) console.log(`kept    ${k} (exists)`);
-  for (const k of skipped) console.log(`skipped ${k} (repo has its own release/commit convention)`);
+  for (const k of skipped) {
+    const why =
+      k === REVIEW_WORKFLOW
+        ? 'a workflow already uses claude-code-action'
+        : 'repo has its own release/commit convention';
+    console.log(`skipped ${k} (${why})`);
+  }
+  if (created.includes(REVIEW_WORKFLOW))
+    console.log('next: add the CLAUDE_CODE_OAUTH_TOKEN secret for the review workflow');
   console.log('next: git config core.hooksPath .githooks && fill the {{...}} placeholders');
 }
