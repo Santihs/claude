@@ -32,3 +32,12 @@ test('plan mode does not explore again and approval stays native', () => {
   expect(plan).toContain('do not explore again');
   expect(plan).toContain('ExitPlanMode');
 });
+
+test('done on a runnable app requires /verify, in the skill and the global rules', () => {
+  const global = readFileSync(join(import.meta.dir, '..', 'global', 'CLAUDE.md'), 'utf8');
+  const done = section('Done when');
+  expect(done).toMatch(/runnable app[^.]*`\/verify`[^.]*result[^.]*reported/i);
+  expect(done).toMatch(/cannot run[^.]*not verified/i);
+  expect(done).toContain('`/run-skill-generator` once');
+  expect(global).toMatch(/runnable app[^\n]*`\/verify`[^\n]*before[^\n]*"done"[^\n]*not verified/i);
+});
