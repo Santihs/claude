@@ -45,7 +45,7 @@ The installer never touches `.credentials.json`, history or sessions.
 | Part         | Contents                                                                                                                                                                                                                                                                                |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Hooks        | `guard-git` (agents never merge, force push or write to protected branches) · `test-gate` (no `gh pr create` with red tests) · `guard-secrets` (never read or print `.env`, keys, credentials) · `log-event` (redacted event log) · `pbi-audit` (checks a card run followed its phases) |
-| Skills       | `card` (gate → plan stop → test first → implement → review → PR → retro) · `spec` (SDD) · `branch-review` · `pr-desc` · `resume-checkpoint` · `verify-notes`                                                                                                                            |
+| Skills       | `card` (gate → plan stop → test first → implement → review → PR → retro) · `spec` (SDD) · `branch-review` · `pr-desc` · `resume-checkpoint` · `verify-notes` · `maintain` (weekly maintenance, one PR)                                                                                  |
 | Agents       | `reviewer`                                                                                                                                                                                                                                                                              |
 | Global rules | `global/CLAUDE.md`: senior mindset, spec and test first, CI-equivalent checks, keep the user's design, git and secret rules, model routing                                                                                                                                              |
 | Status line  | `statusline/statusline.ts`: user, dir, branch, model, context %, 5 h and weekly usage                                                                                                                                                                                                   |
@@ -53,8 +53,9 @@ The installer never touches `.credentials.json`, history or sessions.
 ## Use it in a project
 
 ```sh
-bun tools/new-project.ts <repo-dir>    # adds CLAUDE.md, .claude/harness.json, REVIEW.md, DECISIONS.md,
-                                       # .release-it.js, .githooks/ and docs/metrics/cards/_template.md (never overwrites)
+bun tools/new-project.ts <repo-dir>    # adds CLAUDE.md, .claude/harness.json, REVIEW.md, DECISIONS.md, docs/SECURITY.md,
+                                       # .release-it.js, .githooks/ and docs/metrics/cards/_template.md,
+                                       # .github/workflows/claude-review.yml (never overwrites)
 git -C <repo-dir> config core.hooksPath .githooks
 ```
 

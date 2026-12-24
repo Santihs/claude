@@ -2,6 +2,12 @@
 
 Newest first. Never edit an old entry; supersede it.
 
+## 2026-12-23 — Verify in the running app, threat model, review CI, /maintain
+
+- **Context:** comparison with Boris Cherny's Claude Code tips: tests alone were the only proof, new repos had no threat model or CI review, no maintenance routine.
+- **Decision:** use the bundled `/verify` (no own verify skill) in `/card` and the global rules; `new-project.ts` adds `docs/SECURITY.md` and `claude-review.yml` (skipped if a workflow already uses claude-code-action); new `maintain` skill for one PR per run.
+- **Consequences:** whether Claude can invoke `/verify` by itself is unverified, so the rule has a fallback. The workflow needs `CLAUDE_CODE_OAUTH_TOKEN` and has not run on GitHub. `maintain` has not run yet.
+
 ## 2026-12-23 — Install keeps hooks added by other tools
 
 - **Context:** `mergeSettings` replaced the whole `hooks` key, so `install.ts` removed Orca's agent hooks from `~/.claude/settings.json`.

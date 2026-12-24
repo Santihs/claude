@@ -49,6 +49,7 @@ the time/token budget available and whether to finish fast or use it. If somethi
 - Tests assert outcomes, mock only external boundaries, have no sleeps or order dependence.
 - The repo's CI steps pass locally. A failure is never called flaky without evidence.
 - If the change affects a runnable app, `/verify` was run and its result reported; if it cannot run, say what was not verified.
+  If you cannot invoke `/verify`, exercise the running app yourself and ask the user to run it.
   A repo with no recorded run recipe can use `/run-skill-generator` once.
 - One final review by the `reviewer` agent (`/code-review high` for money/auth). Real findings are fixed.
   Out-of-scope bugs become proposed cards, not silent fixes.

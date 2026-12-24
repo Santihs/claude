@@ -39,5 +39,7 @@ test('done on a runnable app requires /verify, in the skill and the global rules
   expect(done).toMatch(/runnable app[^.]*`\/verify`[^.]*result[^.]*reported/i);
   expect(done).toMatch(/cannot run[^.]*not verified/i);
   expect(done).toContain('`/run-skill-generator` once');
+  expect(done).toMatch(/cannot invoke[^.]*ask the user/i);
+  expect(global).toMatch(/cannot invoke[^\n]*ask the user/i);
   expect(global).toMatch(/runnable app[^\n]*`\/verify`[^\n]*before[^\n]*"done"[^\n]*not verified/i);
 });
